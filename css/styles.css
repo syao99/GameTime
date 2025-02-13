@@ -1,0 +1,180 @@
+@import url("fonts/font-awesome.css");
+@import url("fonts/typeface.css");
+
+/* styles */
+:root {
+	--color-bg1: #161718;
+	--color-elem1: #D3E1EB;
+	--color-bg2: #072237;
+	--color-elem2: #8BA5B9;
+	--color-bg3: #2d1b33;
+	--color-elem3: #ccb3d3;
+	--anim-time: 0.2s;
+
+	--prj-size: 300px;
+}
+
+html {
+	font-size: 18px;
+}
+
+body {
+	min-width: 200px;
+	background: var(--color-bg1);
+	color: var(--color-elem1);
+}
+
+body, p {
+	font-family: SourceSansPro, sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6, .prog-meter {
+	font-family: Lato, serif;
+	color: var(--color-elem1);
+}
+
+h1, h2, h3, h4, h5, h6, p {
+	margin: 0;
+}
+
+strong {
+	font-weight: bold;
+	font-size: 1.2rem;
+}
+
+ul li {
+	list-style-type: none;
+}
+
+.line-item {
+	display: block !important;
+}
+
+input, select, button, textarea, span .wb {
+	background-color: var(--color-bg2);
+	color: var(--color-elem1);
+	border: 0 none;
+	padding: 1rex;
+	cursor: pointer;
+}
+
+button:hover {
+	transform: scale(110%);
+}
+
+button:active {
+	transform: scale(90%);
+}
+
+.hide {
+	display: none;
+}
+
+.full-row {
+	width: 100% !important;
+}
+
+.full-row select, .full-row input {
+	max-width: 200px;
+	min-width: 45px;
+}
+
+.full-row ul {
+	max-width: 320px;
+}
+
+.time-display {
+	display: flex;
+	align-items: baseline;
+}
+
+.time-display select {
+	margin: 0 0.5rem;
+}
+
+.controls i {
+	margin: 0 1em;
+	cursor: pointer;
+}
+
+.controls .button {
+	text-align: center;
+}
+
+.button {
+	font-weight: bold;
+	transition: all .1s ease-out;
+}
+
+.button, .obj-controls {
+	-webkit-touch-action: manipulation;
+	        touch-action: manipulation;
+	   -moz-user-select: none;
+	-webkit-user-select: none;
+	        user-select: none;
+}
+
+.button, .button:focus {
+	background-color: var(--color-bg2);
+	color: var(--color-elem2);
+}
+
+.button:hover {
+	background: #666;
+}
+
+.button.obj_action {
+	padding-top: 3em;
+	padding-bottom: 3em;
+}
+
+.prog-meter {
+	display: block;
+	font-size: 2rem;
+	text-align: center;
+	border: 1px solid #ccc;
+	margin-bottom: 1em;
+	position: relative;
+}
+
+.prog-meter.flash {
+	background: #0a0a0a;
+	color: #fefefe;
+}
+
+.prog-meter .prog-bar {
+	position: absolute;
+	z-index: -1;
+	left: 50%;
+	transform: translateX(-50%);
+	height: 100%;
+	width: 0%;
+	background: #ccc;
+}
+
+.prog-meter .status {
+	position: relative;
+	z-index: 1;
+}
+
+@-webkit-keyframes spin {
+	from {
+		-webkit-transform: rotate(0deg);
+		        transform: rotate(0deg);
+	}
+	to {
+		-webkit-transform: rotate(360deg);
+		        transform: rotate(360deg);
+	}
+}
+
+@keyframes spin {
+	from {
+		-webkit-transform: rotate(0deg);
+		        transform: rotate(0deg);
+	}
+	to {
+		-webkit-transform: rotate(360deg);
+		        transform: rotate(360deg);
+	}
+}
