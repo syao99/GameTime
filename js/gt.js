@@ -73,21 +73,126 @@ const TimerState = Object.freeze({
 	PAUSED: "Paused",
 });
 
+const TickResolution = Object.freeze({
+	EVERYFRAME: 0, // in milliseconds
+	EVERYSECOND: 1000,
+});
+
 // 02 objects
 
 class gtRunTimer {
 	constructor(
-		name = "Timer",
+		isCountingDown = true,
+		duration = 300000, // 300000ms = 5 mins
+		name = "timer",
+		isActive = false,
+		tickResolution = TickResolution.EVERYSECOND, // in milliseconds
+		onStart = () => { console.log("onStart"); },
+		onTick = (deltaTime) => { console.log("onTick" + deltaTime); },
+		onEnd = () => { console.log("onEnd"); }
+	) {
+		this.isCountingDown = isCountingDown;
+		this.name = name;
+		this.duration = duration;
+		this.isActive = isActive;
+		this.tickResolution = tickResolution;
+		this.currentStartTime = 0;
+		this.lastTickTime = 0;
+		this.onStart = onStart;
+		this.onTick = onTick;
+		this.onEnd = onEnd;
+		this._intervalId = null; // private property for our internal ticking loop
+	}
+
+	// Returns the current elapsed time (or remaining time if counting down)
+	GetCurrentTime() {
+		let elapsed = performance.now() - this.currentStartTime;
+		return this.isCountingDown ? this.duration - elapsed : elapsed;
+	}
+
+	// Internal method called on each tick
+	tick() {
+		// If the timer is not active, do nothing.
+		if (!this.isActive) return;
+		
+		const currentTime = this.GetCurrentTime();
+		// Here you could add code to update a display or trigger an event per tick
+		this.onTick(currentTime);
+
+		// Check if the timer has reached its end.
+		if (this.isCountingDown && currentTime <= 0) {
+			this.Stop();
+			this.onEnd();
+		} else if (!this.isCountingDown && currentTime >= this.duration) {
+			this.Stop();
+			this.onEnd();
+		}
+	}
+
+	// Start or resume the timer.
+	Play() {
+		if (!this.isActive) {
+			// Set the start time if this is the first play
+			if (this.currentStartTime === 0) {
+				this.currentStartTime = performance.now();
+				this.onStart();
+			}
+			this.isActive = true;
+			// Start a recurring interval to update the timer
+			this._intervalId = setInterval(() => this.tick(), this.tickResolution);
+		}
+	}
+
+	// Pause the timer without resetting it.
+	Pause() {
+		this.isActive = false;
+		if (this._intervalId !== null) {
+			clearInterval(this._intervalId);
+			this._intervalId = null;
+		}
+	}
+
+	// Stop the timer entirely (pausing and clearing the interval)
+	Stop() {
+		this.isActive = false;
+		if (this._intervalId !== null) {
+			clearInterval(this._intervalId);
+			this._intervalId = null;
+		}
+		// Optionally, you could reset currentStartTime here if desired:
+		// this.currentStartTime = 0;
+	}
+
+	// Reset the timer start time to the current moment.
+	Restart() {
+		this.currentStartTime = performance.now();
+	}
+
+	// Restart and then start ticking immediately.
+	PlayFromStart() {
+		this.Stop();
+		this.Restart();
+		this.Play();
+	}
+}
+
+
+/*class gtRunTimer {
+	constructor(
+		name = "timer",
 		duration = 300000,
 		isCountingDown = true,
-		state = false,//TimerState.STOPPED,
+		isActive = false,
+		tickResolution = TickResolution.EVERYSECOND,
+		currentStartTime = 0,
 		execWhenDone = () => {},
 	) {
 		this.name = name;
 		this.duration = duration;
 		this.isCountingDown = isCountingDown;
-		this.state = state;
-		this.currentStartTime = 0;
+		this.isActive = isActive;
+		this.tickResolution = tickResolution;
+		this.currentStartTime = currentStartTime;
 		this.execWhenDone = execWhenDone;
 	}
 	GetCurrentTime() {
@@ -96,10 +201,10 @@ class gtRunTimer {
 		else return elapsed;
 	}
 	Play() {
-		this.state = true;//TimerState.RUNNING;
+		this.isActive = true;
 	}
 	Pause() {
-		this.state = false;//TimerState.PAUSED;
+		this.isActive = false;
 	}
 	Restart() {
 		this.currentStartTime = performance.now();
@@ -109,8 +214,7 @@ class gtRunTimer {
 		this.Play();
 	}
 	Stop() {
-		this.Pause();
-		this.Restart();
+		this.isActive = false;
 	}
 	CheckTime() {
 		if (this.state) {
@@ -125,13 +229,8 @@ class gtRunTimer {
 				}
 			}
 		}
-	};
-	Update(deltaTime) {
-		let handler;
-		setTimeout(handler, 1000);
-
 	}
-}
+};*/
 
 class gtEntry {
 	constructor(
@@ -251,10 +350,10 @@ class gcTDM extends gtGameComponent {
 		name = "TDM",
 		entries = new Map(),
 		values = new Map(),
-		actions = new Map(),
-		timers = new Map([
-			["Game Timer", new gtTimer(600000, TriggerType.START, false, true)]
+		actions = new Map([
+			["Respawn", new gtAction([Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log("Respawn"); })],
 		]),
+		timers = new Map(),
 	) {
 		super(name, entries, values, actions, timers);
 	}
@@ -320,8 +419,15 @@ class gtGameState {
 	) {
 		this.teamState = teamState;
 		this.gameComponents = gameComponents;
+		this.RunTimers;
 	}
-
+	initRunTimers() {
+		for (const [gcName, gameComponent] of this.gameComponents) {
+			for (const [timerName, timer] of gameComponent.timers) {
+				console.log(timerName);
+			}
+		}
+	}
 };
 
 // 04 statics
@@ -342,10 +448,13 @@ class gtGameStatics {
 // 05 app
 
 class gtApp {
-	constructor() {}
+	constructor() {
+		this.UIStatics = new gtUIStatics();
+		this.GameStatics = new gtGameStatics();
+		this.GameState = new gtGameState();
+	}
 	run() {
-		let GameStatics = new gtGameStatics();
-		let GameState = new gtGameState();
+		
 	}
 };
 
