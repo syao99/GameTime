@@ -176,7 +176,6 @@ class gtRunTimer {
 	}
 }
 
-
 /*class gtRunTimer {
 	constructor(
 		name = "timer",
@@ -294,12 +293,14 @@ class gtTimer {
 
 class gtGameComponent {
 	constructor(
+		parent,
 		name = "GameComponent",
 		entries = new Map(),// new Map(["", new gtEntry()]),
 		values = new Map(),// new Map(["", null]),
 		actions = new Map(),
 		timers = new Map(),
 	) {
+		this.parent = parent;
 		this.name = name; // string
 		this.entries = entries; // map string/gtEntry
 		this.values = values; // map string/any
@@ -317,23 +318,17 @@ class gtGameComponent {
 
 class gcUniversal extends gtGameComponent {
 	constructor(
+		parent,
 		name = "gcUniversal",
 		entries = new Map([
 			["gameName", new gtEntry("Game Name", EntryType.STRING, true, "New Game", null, null, null)],
-			["gameType", new gtEntry("Game Type", EntryType.SELECT, true, null, null, null, ObjectiveType.NONE)],
+			["gameType", new gtEntry("Game Type", EntryType.SELECT, true, ObjectiveType.NONE, null, null, null)],
 			["countdown", new gtEntry("Countdown", EntryType.TIMEMMSS, false, 5000, 0, -1, null)],
 			["timeLimit", new gtEntry("Time Limit", EntryType.TIMEHHMMSS, false, 600000, 0, -1, null)],
 			["scoreLimit", new gtEntry("Score Limit", EntryType.RANGEDINT, false, 10, 0, -1, null)],
 			["teams", new gtEntry("Teams", EntryType.Team, true, [Team.RED, Team.BLUE], null, null, null)]
 		]),
-		values = new Map([
-			["gameName", "New Game"],
-			["gameType", ObjectiveType.NONE],
-			["countdown", 5000],
-			["timeLimit", 600000],
-			["scoreLimit", 10],
-			["teams", [Team.RED, Team.BLUE]]
-		]),
+		values,
 		actions = new Map([
 			// ["Action", new gtAction()]
 		]),
@@ -341,26 +336,31 @@ class gcUniversal extends gtGameComponent {
 			["Game Timer", new gtTimer(600000, TriggerType.START, false, true)]
 		]),
 	) {
-		super(name, entries, values, actions, timers);
+		super(parent, name, entries, values, actions, timers);
+	}
+	gameTypeUpdated(newGameType) {
+		this.parent.setGameType(newGameType);
 	}
 };
 
 class gcTDM extends gtGameComponent {
 	constructor(
+		parent,
 		name = "TDM",
 		entries = new Map(),
-		values = new Map(),
+		values,
 		actions = new Map([
 			["Respawn", new gtAction([Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log("Respawn"); })],
 		]),
 		timers = new Map(),
 	) {
-		super(name, entries, values, actions, timers);
+		super(parent, name, entries, values, actions, timers);
 	}
 }
 
 class gcHillPost extends gtGameComponent {
 	constructor(
+		parent,
 		name = "King of the Hill / Outpost",
 		entries = new Map([
 			["capTimeLimit", new gtEntry("Captured Time Limit", EntryType.TIMEMMSS, 600000, 0, -1, null)],
@@ -374,22 +374,11 @@ class gcHillPost extends gtGameComponent {
 			["enableSpawnCounting", new gtEntry("Enable Spawn Counting", true, null, null, null)],
 			["spawnCost", new gtEntry("Cost to Spawn", 1, null, null, null)]
 		]),
-		values = new Map([
-			["capTimeLimit", 600000],
-			["timeToCap", 5000],
-			["usableByTeams", [Team.ANY]],
-			["startingTeam", Team.NONE],
-			["canOnlyCapOnce", false],
-			["neutralizeBeforeCap", true],
-			["rewardOnCap", 10],
-			["rewardOnOwnershipPerSecond", 1],
-			["enableSpawnCounting", true],
-			["spawnCost", 1]
-		]),
+		values,
 		actions = new Map(),
 		timers = new Map(),
 	) {
-		super(name, entries, values, actions, timers);
+		super(parent, name, entries, values, actions, timers);
 	}
 };
 
@@ -414,17 +403,21 @@ class gtGameState {
 			// ["", new gtTeamState()]
 		]),
 		gameComponents = new Map([
-			["universal", new gcUniversal()]
+			["universal", new gcUniversal(this)]
 		]),
 	) {
 		this.teamState = teamState;
 		this.gameComponents = gameComponents;
-		this.RunTimers;
+		this.runTimers = new Map();
+	}
+	setGameType(newGameType) {
+		
 	}
 	initRunTimers() {
 		for (const [gcName, gameComponent] of this.gameComponents) {
 			for (const [timerName, timer] of gameComponent.timers) {
 				console.log(timerName);
+				//this.runTimers.set(timerName, new gtRunTimer(
 			}
 		}
 	}
