@@ -1,4 +1,14 @@
-// enums
+/*
+contents:
+01 enums
+02 objects
+03 state objects
+04 statics
+05 app
+*/
+
+// 01 enums
+
 const Team = Object.freeze({
 	NONE: "None",
 	ANY: "Any",
@@ -63,7 +73,7 @@ const TimerState = Object.freeze({
 	PAUSED: "Paused",
 });
 
-// objects
+// 02 objects
 
 class gtRunTimer {
 	constructor(
@@ -284,7 +294,7 @@ class gcHillPost extends gtGameComponent {
 	}
 };
 
-// state objects
+// 03 state objects
 
 class gtFormState {
 	constructor() {}
@@ -314,7 +324,7 @@ class gtGameState {
 
 };
 
-// statics
+// 04 statics
 
 class gtUIStatics {
 	constructor() {}
@@ -329,7 +339,7 @@ class gtGameStatics {
 };
 
 
-// app
+// 05 app
 
 class gtApp {
 	constructor() {}
@@ -346,8 +356,14 @@ App.run();
 
 
 /*
+
 init gamestatics, gamestate
 config mode updates: config UI, relevant portions of gamestate. alter UI on: objective type change, team setup change, load preset, save preset, delete preset
 start game updates: all gamestate vals, UI bindings (especially actions), starts timers
+
+todo:
+figure out how to get gtRunTimer to exec self contained, i.e. only have to call play/pause/stop etc.
+identify object hierarchy, if referencing parent is necessary.
+identify how to bind UI to gamestate.
 
 */
