@@ -142,7 +142,7 @@ class gtEntry {
 		this.options = options; // options for radio or select EntryTypes
 	}
 	getConfigHTML() {
-		return "<p>test: ${this.name}, ${this.type}, ${this.value}</p>";
+		return '<p>test: ${this.name}, ${this.type}, ${this.value}</p>';
 	}
 };
 
@@ -196,21 +196,14 @@ class gtGameComponent {
 		this.values = values; // map string/any
 		this.timers = timers; // map string/gtTimer
 		this.actions = actions; // map string/gtAction
+		this.updateValues();
 	}
-	initValues() {
+	updateValues() {
 		for (const [key, value] of this.entries) {
 			this.values.set(key, value.defaultValue);
 		}
 	};
 	initForm() {};
-	init() {
-		
-	};
-	//updateCoarse(deltaTime) {};
-	//updateFine(deltaTime) {};
-	/*findEntry(searchString) {
-		return this.entries.find((entry) => entry.displayName === searchString).value;
-	};*/
 };
 
 class gcUniversal extends gtGameComponent {
@@ -239,7 +232,7 @@ class gcUniversal extends gtGameComponent {
 			["Game Timer", new gtTimer(600000, TriggerType.START, false, true)]
 		]),
 	) {
-		super(name, entries, values, actions, timers,);
+		super(name, entries, values, actions, timers);
 	}
 };
 
@@ -253,7 +246,7 @@ class gcTDM extends gtGameComponent {
 			["Game Timer", new gtTimer(600000, TriggerType.START, false, true)]
 		]),
 	) {
-		super(name, entries, values, actions, timers,);
+		super(name, entries, values, actions, timers);
 	}
 }
 
@@ -287,7 +280,7 @@ class gcHillPost extends gtGameComponent {
 		actions = new Map(),
 		timers = new Map(),
 	) {
-		super(name, entries, values, actions, timers,);
+		super(name, entries, values, actions, timers);
 	}
 };
 
@@ -312,7 +305,7 @@ class gtGameState {
 			// ["", new gtTeamState()]
 		]),
 		gameComponents = new Map([
-			// ["", new gtGameComponent()]
+			["universal", new gcUniversal()]
 		]),
 	) {
 		this.teamState = teamState;
@@ -332,9 +325,7 @@ class gtUIStatics {
 
 class gtGameStatics {
 	constructor() {}
-	newGameState() {
-		return new gtGameState();
-	}
+	
 };
 
 
@@ -354,3 +345,9 @@ App.run();
 //
 
 
+/*
+init gamestatics, gamestate
+config mode updates: config UI, relevant portions of gamestate. alter UI on: objective type change, team setup change, load preset, save preset, delete preset
+start game updates: all gamestate vals, UI bindings (especially actions), starts timers
+
+*/
