@@ -117,6 +117,8 @@ class gtRunTimer {
 		}
 	};
 	Update(deltaTime) {
+		let handler;
+		setTimeout(handler, 1000);
 
 	}
 }
@@ -184,35 +186,17 @@ class gtTimer {
 class gtGameComponent {
 	constructor(
 		name = "GameComponent",
-		entries = [],// new Map(["", new gtEntry()]),
-		values = [],// new Map(["", null]),
-		actions = [],
-		timers = [],/* 
-		enableTeamTimers = false,
-		enableObjectiveTimer = false,
-		teamTimerCountsDown = true,
-		objectiveTimerCountsDown = true */
+		entries = new Map(),// new Map(["", new gtEntry()]),
+		values = new Map(),// new Map(["", null]),
+		actions = new Map(),
+		timers = new Map(),
 	) {
 		this.name = name; // string
 		this.entries = entries; // map string/gtEntry
 		this.values = values; // map string/any
 		this.timers = timers; // map string/gtTimer
 		this.actions = actions; // map string/gtAction
-		/* this.enableTeamTimers = enableTeamTimers;
-		this.enableObjectiveTimer = enableObjectiveTimer;
-		this.teamTimerCountsDown = teamTimerCountsDown;
-		this.objectiveTimerCountsDown = objectiveTimerCountsDown; */
 	}
-	/* initTeamTimers() {
-		this.values["teams"].forEach((team) => {
-			this.timers.add(new Map([
-				["Team Timer " + team.name, new gtTimer(600000, TriggerType.OnEndActionSuccess, false, this.teamTimerCountsDown)],
-			]));
-		});
-	}; */
-	/* initObjectiveTimer() {
-		this.timers.set(["Objective Timer", new gtTimer(600000, TriggerType.OnEndActionSuccess, false, this.objectiveTimerCountsDown)]);
-	}; */
 	initValues() {
 		for (const [key, value] of this.entries) {
 			this.values.set(key, value.defaultValue);
@@ -220,8 +204,7 @@ class gtGameComponent {
 	};
 	initForm() {};
 	init() {
-		if (this.enableTeamTimers) this.populateTeamTimers();
-		if (this.enableObjectiveTimer) this.populateObjectiveTimer();
+		
 	};
 	//updateCoarse(deltaTime) {};
 	//updateFine(deltaTime) {};
@@ -255,30 +238,22 @@ class gcUniversal extends gtGameComponent {
 		timers = new Map([
 			["Game Timer", new gtTimer(600000, TriggerType.START, false, true)]
 		]),
-		/* enableTeamTimers = false,
-		enableObjectiveTimer = false,
-		teamTimerCountsDown = true,
-		objectiveTimerCountsDown = true, */
 	) {
-		super(name, entries, values, actions, timers,);// enableTeamTimers, enableObjectiveTimer, teamTimerCountsDown, objectiveTimerCountsDown);
+		super(name, entries, values, actions, timers,);
 	}
 };
 
 class gcTDM extends gtGameComponent {
 	constructor(
 		name = "TDM",
-		entries = [],
-		values = [],
-		actions = [],
+		entries = new Map(),
+		values = new Map(),
+		actions = new Map(),
 		timers = new Map([
 			["Game Timer", new gtTimer(600000, TriggerType.START, false, true)]
 		]),
-		/* enableTeamTimers = false,
-		enableObjectiveTimer = false,
-		teamTimerCountsDown = true,
-		objectiveTimerCountsDown = true, */
 	) {
-		super(name, entries, values, actions, timers,);// enableTeamTimers, enableObjectiveTimer, teamTimerCountsDown, objectiveTimerCountsDown);
+		super(name, entries, values, actions, timers,);
 	}
 }
 
@@ -309,14 +284,10 @@ class gcHillPost extends gtGameComponent {
 			["enableSpawnCounting", true],
 			["spawnCost", 1]
 		]),
-		actions = [],
-		timers = [],
-		enableTeamTimers = false,
-		enableObjectiveTimer = false,
-		teamTimerCountsDown = true,
-		objectiveTimerCountsDown = true,
+		actions = new Map(),
+		timers = new Map(),
 	) {
-		super(name, entries, values, actions, timers,);// enableTeamTimers, enableObjectiveTimer, teamTimerCountsDown, objectiveTimerCountsDown);
+		super(name, entries, values, actions, timers,);
 	}
 };
 
@@ -337,8 +308,12 @@ class gtTeamState {
 
 class gtGameState {
 	constructor(
-		teamState = [],
-		gameComponents = []
+		teamState = new Map([
+			// ["", new gtTeamState()]
+		]),
+		gameComponents = new Map([
+			// ["", new gtGameComponent()]
+		]),
 	) {
 		this.teamState = teamState;
 		this.gameComponents = gameComponents;
