@@ -1,10 +1,11 @@
 /*
 contents:
 01 enums
-02 objects
-03 state objects
-04 statics
-05 app
+02 base classes
+03 implemented classes
+04 state objects
+05 statics
+06 app
 */
 
 // 01 enums
@@ -73,12 +74,111 @@ const TimerState = Object.freeze({
 	PAUSED: "Paused",
 });
 
-const TickResolution = Object.freeze({
+const TickInterval = Object.freeze({
 	EVERYFRAME: 0, // in milliseconds
 	EVERYSECOND: 1000,
 });
 
-// 02 objects
+// 02 base classes
+
+class GTBaseObject {
+	constructor(Parent, Children, Name) {
+		this.Parent = Parent;
+		this.Children = Children;
+		this.Name = Name;
+	}
+}
+
+class GTModule extends GTBaseObject {
+	constructor(
+		Parent,
+		Children,
+		Name,
+		Value,
+		TickInterval = 1000,
+		IsTickEnabled = false,
+		UIBindTarget,
+	) {
+		super(Parent, Children, Name);
+		this.Value = Value;
+		this.TickInterval = TickInterval;
+		this.IsTickEnabled = IsTickEnabled;
+		this.UIBindTarget = UIBindTarget;
+		this.LastUpdateTime = 0;
+	}
+	Start() {
+		super.Start();
+	}
+	SetTickEnabled(IsEnabled) {
+		if (IsEnabled != this.IsTickEnabled) {
+			this.IsTickEnabled = IsEnabled;
+			if (IsEnabled) {
+				this.LastUpdateTime = performance.now();
+				this._intervalId = setInterval(() => this.TickBase(), this.TickInterval);
+			}
+			else {
+				if (this._intervalId !== null) {
+					clearInterval(this._intervalId);
+					this._intervalId = null;
+				}
+			}
+		}
+	}
+	SetTickInterval(NewInterval) {
+		this.TickInterval = NewInterval;
+		if (this.IsTickEnabled) {
+			this.SetTickEnabled(false);
+			this.SetTickEnabled(true);
+		}
+	}
+	StartConfig() {}
+	StartGame() {}
+	TickBase() {
+		if (!this.IsTickEnabled) return;
+		let DeltaTime = (performance.now() - this.LastUpdateTime);
+		this.Update(DeltaTime);
+		this.LastUpdateTime = performance.now();
+	}
+	Update(DeltaTime) {
+		console.log("Update: " + DeltaTime);
+	}
+	EndConfig() {}
+	EndGame() {}
+}
+
+// disregard all else until base game framework is complete and working!
+
+class GTComponentBase extends GTBaseObject {
+	constructor(Parent) { super(Parent) }
+}
+
+class GTCTickable extends GTComponentBase {
+	constructor(
+		Parent,
+		TickInterval = 1000,
+		IsTickEnabled = false
+	) {
+		super(Parent);
+		this.TickInterval = TickInterval;
+		this.IsTickEnabled = IsTickEnabled;
+		this.Start();
+	}
+	Start() {
+		super.Start();
+	}
+	Tick() {}
+}
+
+class GTCUIModule extends GTComponentBase {
+	constructor(Parent, UIBindTarget) {
+		super(Parent);
+		this.UIBindTarget = UIBindTarget;
+	}
+	Update(Value) {
+		super.Update();
+		
+	}
+}
 
 class gtRunTimer {
 	constructor(
@@ -86,7 +186,7 @@ class gtRunTimer {
 		duration = 300000, // 300000ms = 5 mins
 		name = "timer",
 		isActive = false,
-		tickResolution = TickResolution.EVERYSECOND, // in milliseconds
+		tickResolution = TickInterval.EVERYSECOND, // in milliseconds
 		onStart = () => { console.log("onStart"); },
 		onTick = (deltaTime) => { console.log("onTick" + deltaTime); },
 		onEnd = () => { console.log("onEnd"); }
@@ -112,6 +212,7 @@ class gtRunTimer {
 
 	// Internal method called on each tick
 	tick() {
+		console.log("tick");
 		// If the timer is not active, do nothing.
 		if (!this.isActive) return;
 		
@@ -382,7 +483,7 @@ class gcHillPost extends gtGameComponent {
 	}
 };
 
-// 03 state objects
+// 04 state objects
 
 class gtFormState {
 	constructor() {}
@@ -423,7 +524,7 @@ class gtGameState {
 	}
 };
 
-// 04 statics
+// 05 statics
 
 class gtUIStatics {
 	constructor() {}
@@ -438,7 +539,7 @@ class gtGameStatics {
 };
 
 
-// 05 app
+// 06 app
 
 class gtApp {
 	constructor() {
