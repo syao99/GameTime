@@ -79,40 +79,41 @@ const TickInterval = Object.freeze({
 	EVERYSECOND: 1000,
 });
 
+const UIBindingType = Object.freeze({
+	INNERTEXT: "InnerText",
+	VALUE: "Value",
+});
+
 // 02 base classes
 
 class GTBaseObject {
-	constructor(Parent, Children, Name) {
-		this.Parent = Parent;
-		this.Children = Children;
-		this.Name = Name;
+	constructor(Owner, SubObjects = new Map([])) {
+		this.Owner = Owner;
+		this.SubObjects = SubObjects;
 	}
 }
 
-class GTModule extends GTBaseObject {
+class GTTickable extends GTBaseObject {
 	constructor(
-		Parent,
-		Children,
-		Name,
-		Value,
+		Owner,
+		SubObjects = new Map([]),
 		TickInterval = 1000,
-		IsTickEnabled = false,
-		UIBindTarget,
+		IsTickEnabled = false
 	) {
-		super(Parent, Children, Name);
-		this.Value = Value;
+		super(Owner, SubObjects);
 		this.TickInterval = TickInterval;
 		this.IsTickEnabled = IsTickEnabled;
-		this.UIBindTarget = UIBindTarget;
-		this.LastUpdateTime = 0;
 	}
+	LastUpdateTime = 0;
 	Start() {
-		super.Start();
+		this.SetTickEnabled(true);
 	}
-	SetTickEnabled(IsEnabled) {
-		if (IsEnabled != this.IsTickEnabled) {
-			this.IsTickEnabled = IsEnabled;
-			if (IsEnabled) {
+	SetTickEnabled(NewTickEnabled) {
+		if (!this.IsEnabled && !NewTickEnabled) return;
+		if (!this.IsEnabled && NewTickEnabled) this.IsEnabled = true;
+		if (NewTickEnabled != this.IsTickEnabled) {
+			this.IsTickEnabled = NewTickEnabled;
+			if (NewTickEnabled) {
 				this.LastUpdateTime = performance.now();
 				this._intervalId = setInterval(() => this.TickBase(), this.TickInterval);
 			}
@@ -131,8 +132,6 @@ class GTModule extends GTBaseObject {
 			this.SetTickEnabled(true);
 		}
 	}
-	StartConfig() {}
-	StartGame() {}
 	TickBase() {
 		if (!this.IsTickEnabled) return;
 		let DeltaTime = (performance.now() - this.LastUpdateTime);
@@ -142,43 +141,114 @@ class GTModule extends GTBaseObject {
 	Update(DeltaTime) {
 		console.log("Update: " + DeltaTime);
 	}
-	EndConfig() {}
-	EndGame() {}
+	End() {
+		this.SetTickEnabled(false);
+	}
 }
 
-// disregard all else until base game framework is complete and working!
-
-class GTComponentBase extends GTBaseObject {
-	constructor(Parent) { super(Parent) }
-}
-
-class GTCTickable extends GTComponentBase {
+class GTTimer extends GTTickable {
 	constructor(
-		Parent,
+		Owner,
+		SubObjects = new Map([]),
 		TickInterval = 1000,
-		IsTickEnabled = false
+		IsTickEnabled = false,
+		IsCountingUpwards,
+		Duration = 300000
 	) {
-		super(Parent);
-		this.TickInterval = TickInterval;
-		this.IsTickEnabled = IsTickEnabled;
-		this.Start();
+		super(Owner, SubObjects, TickInterval, IsTickEnabled);
+		this.IsCountingUpwards = IsCountingUpwards;
+		this.Duration = Duration;
+		this.CurrentTime = 0;
+	}
+	Reset() {
+		this.CurrentTime = 0;
+	}
+	GetCurrentTime() {
+		return this.CurrentTime;
 	}
 	Start() {
 		super.Start();
+		this.Reset();
 	}
-	Tick() {}
+	Update(DeltaTime) {
+		super.Update(DeltaTime);
+		this.CurrentTime += DeltaTime;
+		if (this.CurrentTime >= this.Duration) this.Trigger();
+	}
+	Trigger() {
+		this.SetTickEnabled(false);
+		this.Reset();
+		this.Owner.TimerTrigger(this);
+	}
+	End() {
+		super.End();
+		this.Reset();
+	}
 }
 
-class GTCUIModule extends GTComponentBase {
-	constructor(Parent, UIBindTarget) {
-		super(Parent);
-		this.UIBindTarget = UIBindTarget;
+
+class GTUIBinding extends GTBaseObject {
+	constructor(
+		Owner,
+		SubObjects = new Map([]),
+		InitValue = '0',
+		BindingType = UIBindingType.INNERTEXT,
+		Template = (Value) => `<div id="${this.SelfID}">${Value}</div>`,
+		Validate = (NewValue) => true,
+		HostID = 'ins-target',
+		SelfID = 'test-id',
+	) {
+		super(Owner, SubObjects);
+		this.InitValue = InitValue;
+		this.BindingType = BindingType;
+		this.Template = Template;
+		this.Validate = Validate;
+		this.HostID = HostID;
+		this.SelfID = SelfID;
+		this.HostElem;
+		this.ThisElem;
+		this.Init();
 	}
-	Update(Value) {
-		super.Update();
-		
+	Init() {
+		this.HostElem = document.querySelector(`#${this.HostID}`);
+		this.HostElem.insertAdjacentHTML('beforeend', this.Template(this.InitValue));
+		this.ThisElem = () => { return document.querySelector(`#${this.SelfID}`) };
+	}
+	SetValue(NewValue) {
+		switch (this.BindingType) {
+			case UIBindingType.INNERTEXT:
+				this.ThisElem().innerText = NewValue;
+			break;
+			case UIBindingType.VALUE:
+				this.ThisElem().value = NewValue;
+			break;
+		}
+	}
+	GetValue() {
+		switch (this.BindingType) {
+			case UIBindingType.INNERTEXT:
+				return this.ThisElem().innerText;
+			break;
+			case UIBindingType.VALUE:
+				return this.ThisElem().value;
+			break;
+		}
+		return null;
+	}
+	Update() {
+		if (NewValue == Value) return false;
+		if (this.Validate(NewValue)) {
+			this.SetValue(NewValue);
+			return true;
+		}
+		else { return false; }
 	}
 }
+
+
+
+// disregard all else until base game framework is complete and working!
+
 
 class gtRunTimer {
 	constructor(
@@ -476,7 +546,9 @@ class gcHillPost extends gtGameComponent {
 			["spawnCost", new gtEntry("Cost to Spawn", 1, null, null, null)]
 		]),
 		values,
-		actions = new Map(),
+		actions = new Map([
+			["CapHill", new gtAction([Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log("Respawn"); })],
+		]),
 		timers = new Map(),
 	) {
 		super(parent, name, entries, values, actions, timers);
@@ -527,14 +599,12 @@ class gtGameState {
 // 05 statics
 
 class gtUIStatics {
-	constructor() {}
-	genHTML(entry) {
+	static genHTML(entry) {
 		return entry.getFormHTML();
 	};
 };
 
 class gtGameStatics {
-	constructor() {}
 	
 };
 
@@ -543,8 +613,6 @@ class gtGameStatics {
 
 class gtApp {
 	constructor() {
-		this.UIStatics = new gtUIStatics();
-		this.GameStatics = new gtGameStatics();
 		this.GameState = new gtGameState();
 	}
 	run() {
@@ -552,8 +620,17 @@ class gtApp {
 	}
 };
 
-let App = new gtApp();
-App.run();
+document.addEventListener("DOMContentLoaded", () => {
+	/* const myComponent = new GenericComponent("Hello, World!");
+	myComponent.mount(document.body);
+
+	// Later, when you want to update the data and display:
+	setTimeout(() => {
+	  myComponent.setValue("Updated Value!");
+	}, 2000); */
+	let App = new gtApp();
+	App.run();
+});
 
 //
 
