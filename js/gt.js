@@ -250,6 +250,7 @@ class GTUIBinding extends GTBaseObject {
 		if (this.BindingType === UIBindingType.VALUE) this.ThisElem().addEventListener("change", this.Listener);
 	}
 	SetValue(NewValue) {
+		this.LastValue = NewValue;
 		switch (this.BindingType) {
 			case UIBindingType.INNERTEXT:
 				this.ThisElem().innerText = NewValue;
@@ -273,8 +274,8 @@ class GTUIBinding extends GTBaseObject {
 	TryUpdate() {
 		let NewValue = this.Validate(this.GetValue(), this.LastValue);
 		console.log(`try update - last val: ${this.LastValue} :: newval: ${NewValue}`);
-		this.SetValue(this.LastValue);
-		if (this.Owner) this.Owner.UpdateValue(this);
+		this.SetValue(NewValue);
+		if (this.Owner) this.Owner.UpdateValue(this, NewValue);
 	}
 	Release(BaseObj) {
 		super.Release(BaseObj);
