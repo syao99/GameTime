@@ -17,10 +17,12 @@ const Team = Object.freeze({
 	BLUE: "Blue",
 	GREEN: "Green",
 	YELLOW: "Yellow",
+	ATTACKERS: "Attackers",
+	DEFENDERS: "Defenders",
 });
 
 const ObjectiveType = Object.freeze({
-	NONE: "Timer Only",
+	NONE: "None, Timer Only",
 	TDM: "Team Deathmatch",
 	HILLPOST: "Hill / Outpost",
 	DISARM: "Disarm",
@@ -111,6 +113,8 @@ class GTBaseObject {
 		}
 		if (BaseObj) BaseObj = null;
 	}
+	GetSubObject(Name) { return this.SubObjects.get(Name); }
+	SetSubObject(Name, Obj) { return this.SubObjects.set(Name, Obj); }
 }
 
 class GTBoilerplateClass extends GTBaseObject {
@@ -223,12 +227,12 @@ class GTUIBinding extends GTBaseObject {
 	constructor(
 		Owner,
 		SubObjects = new Map([]),
-		InitValue = '0',
+		InitValue = "0",
 		BindingType = UIBindingType.VALUE,
 		Template = (NewValue) => `<input type="text" id="${this.SelfID}" value=${NewValue} />`,//`<div id="${this.SelfID}">${Value}</div>`,
 		Validate = (NewValue, OldValue) => NewValue,
-		HostID = 'ins-target',
-		SelfID = 'test-id',
+		HostID = "ins-target",
+		SelfID = "test-id",
 	) {
 		super(Owner, SubObjects);
 		this.InitValue = InitValue;
@@ -241,11 +245,11 @@ class GTUIBinding extends GTBaseObject {
 		this.ThisElem;
 		this.LastValue = this.InitValue;
 		this.Listener = () => { this.TryUpdate() };
-		this.Init();
+		/*this.Init();
 	}
-	Init() {
+	Init() {*/
 		this.HostElem = document.querySelector(`#${this.HostID}`);
-		this.HostElem.insertAdjacentHTML('beforeend', this.Template(this.InitValue));
+		this.HostElem.insertAdjacentHTML("beforeend", this.Template(this.InitValue));
 		this.ThisElem = () => { return document.querySelector(`#${this.SelfID}`) };
 		if (this.BindingType === UIBindingType.VALUE) this.ThisElem().addEventListener("change", this.Listener);
 	}
@@ -275,7 +279,11 @@ class GTUIBinding extends GTBaseObject {
 		let NewValue = this.Validate(this.GetValue(), this.LastValue);
 		console.log(`try update - last val: ${this.LastValue} :: newval: ${NewValue}`);
 		this.SetValue(NewValue);
-		if (this.Owner) this.Owner.UpdateValue(this, NewValue);
+		if (this.Owner) if(this.Owner.UodateValue) this.Owner.UpdateValue(this, NewValue);
+	}
+	ShowHide(IsShowing) {
+		if (IsShowing) this.ThisElem().classList.add("hide");
+		else this.ThisElem().classList.remove("hide");
 	}
 	Release(BaseObj) {
 		super.Release(BaseObj);
@@ -284,9 +292,34 @@ class GTUIBinding extends GTBaseObject {
 	}
 }
 
+class GTConfigProperty extends GTBaseObject { // basically a wrapper for setting up UIBinding form DOM elements.
+	constructor(
+		Owner,
+		SubObjects = new Map(),
+		DisplayName,
+		Type,
+		IsReadOnly,
+		DefaultValue,
+		ValMin,
+		ValMax,
+		Options, // for radio or select
+	) {
+		super(Owner, SubObjects);
+		this.DisplayName = DisplayName;
+		this.Type = Type;
+		this.IsReadOnly = IsReadOnly;
+		this.DefaultValue = DefaultValue;
+		this.ValMin = ValMin;
+		this.ValMax = ValMax;
+		this.Options = Options;
+	}
+	InitBindings() {} //this.SubObjects.set(key,val) } // instantiate UIBinding(s) to this.SubObjects. override this in subclasses.
+}
+
+// todo: impl config property subclasses for each EntryType.
 
 
-class deprecated_gtRunTimer {
+/* class deprecated_gtRunTimer {
 	constructor(
 		isCountingDown = true,
 		duration = 300000, // 300000ms = 5 mins
@@ -381,7 +414,7 @@ class deprecated_gtRunTimer {
 		this.Restart();
 		this.Play();
 	}
-}
+} */
 
 /*class gtRunTimer {
 	constructor(
@@ -440,6 +473,82 @@ class deprecated_gtRunTimer {
 
 // 03 specific framework classes
 
+/*
+todo: impl game state classes: game state, team state, objective state subclasses for each ObjectiveType. each has their own UI bindings.
+re-impl some existing code such as gtTeamState, as a GTBaseObject instead.
+focus on game state first, THEN worry about config. ideally game state should also encapsulate the config UIBindings and Properties.
+use property name matching via strings. normally we would use FName or something similar since string matching is slow, but JS gives zero fucks.
+
+figure out game state structure!:
+container
+∟ universal game component
+	∟ configprop time limit
+	∟ configprop score limit
+	∟ configprop countdown
+	∟ configprop teams
+	∟ configprop objective type
+	∟ status & progress bar
+	∟ game timer
+	∟ countdown timer
+	∟ foreach team score
+∟ gametype-specific component (TDM example)
+	∟ configprop foreach_allowedteam action respawn
+∟ gametype-specific component (KOTH example)
+	∟ configprop usable by teams
+	∟ configprop starting team
+	∟ configprop time to cap
+	∟ configprop can only cap once
+	∟ configprop neutralize before cap
+	∟ configprop points for cap
+	∟ configprop ownership score per second
+	∟ foreach_allowedteam action capture
+	∟ 
+
+separate game state console with progress bar? or not...
+
+*/
+
+class GTGameContainer extends GTBaseObject {
+	constructor(
+		Owner,
+		SubObjects = new Map([]),
+	) {
+		super(Owner, SubObjects);
+	}
+}
+
+class GTGameState extends GTBaseObject {
+	constructor(
+		Owner,
+		SubObjects = new Map([
+			["TeamState", new GTTeamState()],
+			["ObjectiveState", new GTObjectiveState()],
+		]),
+	) {
+		super(Owner, SubObjects);
+	}
+}
+
+class GTTeamState extends GTBaseObject {
+	constructor(
+		Owner,
+		SubObjects = new Map([]),
+	) {
+		super(Owner, SubObjects);
+	}
+}
+
+class GTObjectiveState extends GTBaseObject {
+	constructor(
+		Owner,
+		SubObjects = new Map([]),
+	) {
+		super(Owner, SubObjects);
+	}
+}
+
+// 03b old
+
 class gtEntry {
 	constructor(
 		displayName = "Field",
@@ -459,7 +568,7 @@ class gtEntry {
 		this.options = options; // options for radio or select EntryTypes
 	}
 	getConfigHTML() {
-		return '<p>test: ${this.name}, ${this.type}, ${this.value}</p>';
+		return `<p>test: ${this.name}, ${this.type}, ${this.value}</p>`;
 	}
 };
 
