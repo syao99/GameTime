@@ -1,8 +1,8 @@
 /*
 contents:
 01 enums
-02 base classes
-03 implemented classes
+02 base framework classes
+03 specific framework classes
 04 state objects
 05 statics
 06 app
@@ -84,12 +84,41 @@ const UIBindingType = Object.freeze({
 	VALUE: "Value",
 });
 
-// 02 base classes
+const ValidationType = Object.freeze({
+	NUMBER: (NewValue, OldValue) => {
+		let NewNumber = Number(NewValue);
+		if (NewNumber) return NewNumber;
+		else return OldValue;
+		//let Regex = new RegExp('/^\d+$/');
+	},
+	UINT: (NewValue, OldValue) => {
+		let NewNumber = ValidationType.NUMBER(NewValue, OldValue);
+		if (NewNumber < 0) return 0;
+		NewNumber = Math.round(NewNumber);
+	}
+})
+
+// 02 base framework classes
 
 class GTBaseObject {
 	constructor(Owner, SubObjects = new Map([])) {
 		this.Owner = Owner;
 		this.SubObjects = SubObjects;
+	}
+	Release(BaseObj) {
+		for (let [Name, SubObject] of this.SubObjects) {
+			SubObject.Release(SubObject);
+		}
+		if (BaseObj) BaseObj = null;
+	}
+}
+
+class GTBoilerplateClass extends GTBaseObject {
+	constructor(
+		Owner,
+		SubObjects = new Map([]),
+	) {
+		super(Owner, SubObjects);
 	}
 }
 
@@ -144,6 +173,10 @@ class GTTickable extends GTBaseObject {
 	End() {
 		this.SetTickEnabled(false);
 	}
+	Release() {
+		this.SetTickEnabled(false);
+		super.Release();
+	}
 }
 
 class GTTimer extends GTTickable {
@@ -178,7 +211,7 @@ class GTTimer extends GTTickable {
 	Trigger() {
 		this.SetTickEnabled(false);
 		this.Reset();
-		this.Owner.TimerTrigger(this);
+		this.Owner.TriggerTimer(this);
 	}
 	End() {
 		super.End();
@@ -186,15 +219,14 @@ class GTTimer extends GTTickable {
 	}
 }
 
-
 class GTUIBinding extends GTBaseObject {
 	constructor(
 		Owner,
 		SubObjects = new Map([]),
 		InitValue = '0',
-		BindingType = UIBindingType.INNERTEXT,
-		Template = (Value) => `<div id="${this.SelfID}">${Value}</div>`,
-		Validate = (NewValue) => true,
+		BindingType = UIBindingType.VALUE,
+		Template = (NewValue) => `<input type="text" id="${this.SelfID}" value=${NewValue} />`,//`<div id="${this.SelfID}">${Value}</div>`,
+		Validate = (NewValue, OldValue) => NewValue,
 		HostID = 'ins-target',
 		SelfID = 'test-id',
 	) {
@@ -207,12 +239,15 @@ class GTUIBinding extends GTBaseObject {
 		this.SelfID = SelfID;
 		this.HostElem;
 		this.ThisElem;
+		this.LastValue = this.InitValue;
+		this.Listener = () => { this.TryUpdate() };
 		this.Init();
 	}
 	Init() {
 		this.HostElem = document.querySelector(`#${this.HostID}`);
 		this.HostElem.insertAdjacentHTML('beforeend', this.Template(this.InitValue));
 		this.ThisElem = () => { return document.querySelector(`#${this.SelfID}`) };
+		if (this.BindingType === UIBindingType.VALUE) this.ThisElem().addEventListener("change", this.Listener);
 	}
 	SetValue(NewValue) {
 		switch (this.BindingType) {
@@ -235,22 +270,22 @@ class GTUIBinding extends GTBaseObject {
 		}
 		return null;
 	}
-	Update() {
-		if (NewValue == Value) return false;
-		if (this.Validate(NewValue)) {
-			this.SetValue(NewValue);
-			return true;
-		}
-		else { return false; }
+	TryUpdate() {
+		let NewValue = this.Validate(this.GetValue(), this.LastValue);
+		console.log(`try update - last val: ${this.LastValue} :: newval: ${NewValue}`);
+		this.SetValue(this.LastValue);
+		if (this.Owner) this.Owner.UpdateValue(this);
+	}
+	Release(BaseObj) {
+		super.Release(BaseObj);
+		this.ThisElem().removeEventListener("change", this.Listener);
+		this.ThisElem().remove();
 	}
 }
 
 
 
-// disregard all else until base game framework is complete and working!
-
-
-class gtRunTimer {
+class deprecated_gtRunTimer {
 	constructor(
 		isCountingDown = true,
 		duration = 300000, // 300000ms = 5 mins
@@ -402,6 +437,8 @@ class gtRunTimer {
 	}
 };*/
 
+// 03 specific framework classes
+
 class gtEntry {
 	constructor(
 		displayName = "Field",
@@ -444,16 +481,16 @@ class gtAction {
 	}
 };
 
-class gtTimer {
+class gtTimerSpec {
 	constructor(
-		/*name = "Game Timer",*/
+		//name = "Game Timer",
 		duration = "600000",
 		trigger = TriggerType.START,
 		useFineUpdate = false,
 		isCountingDown = true,
 		assignedToTeams = [Team.ANY],
 	) {
-		/*this.name = name;*/
+		//this.name = name;
 		this.duration = duration;
 		this.trigger = trigger;
 		this.useFineUpdate = useFineUpdate;
@@ -504,7 +541,7 @@ class gcUniversal extends gtGameComponent {
 			// ["Action", new gtAction()]
 		]),
 		timers = new Map([
-			["Game Timer", new gtTimer(600000, TriggerType.START, false, true)]
+			["Game Timer", new gtTimerSpec(600000, TriggerType.START, false, true)]
 		]),
 	) {
 		super(parent, name, entries, values, actions, timers);
@@ -599,9 +636,10 @@ class gtGameState {
 // 05 statics
 
 class gtUIStatics {
-	static genHTML(entry) {
+	/*static genHTML(entry) {
 		return entry.getFormHTML();
-	};
+	};*/
+	static Test = 0;
 };
 
 class gtGameStatics {
