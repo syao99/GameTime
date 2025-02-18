@@ -103,18 +103,20 @@ const ValidationType = Object.freeze({
 // 02 base framework classes
 
 class GTBaseObject {
-	constructor(Owner, SubObjects = new Map([])) {
+	constructor(Owner, SubObjects = new Map()) {
 		this.Owner = Owner;
 		this.SubObjects = SubObjects;
 	}
-	Release(BaseObj) {
+	Release() {
 		for (let [Name, SubObject] of this.SubObjects) {
 			SubObject.Release(SubObject);
 		}
-		if (BaseObj) BaseObj = null;
 	}
 	GetSubObject(Name) { return this.SubObjects.get(Name); }
-	SetSubObject(Name, Obj) { return this.SubObjects.set(Name, Obj); }
+	SetSubObject(Name, Obj) {
+		if (this.GetSubObject(Name)) this.GetSubObject(Name).Release();
+		this.SubObjects.set(Name, Obj);
+	}
 }
 
 class GTBoilerplateClass extends GTBaseObject {
@@ -279,7 +281,7 @@ class GTUIBinding extends GTBaseObject {
 		let NewValue = this.Validate(this.GetValue(), this.LastValue);
 		console.log(`try update - last val: ${this.LastValue} :: newval: ${NewValue}`);
 		this.SetValue(NewValue);
-		if (this.Owner) if(this.Owner.UodateValue) this.Owner.UpdateValue(this, NewValue);
+		if (this.Owner) if(this.Owner.UpdateValue) this.Owner.UpdateValue(this, NewValue);
 	}
 	ShowHide(IsShowing) {
 		if (IsShowing) this.ThisElem().classList.add("hide");
@@ -511,7 +513,11 @@ separate game state console with progress bar? or not...
 class GTGameContainer extends GTBaseObject {
 	constructor(
 		Owner,
-		SubObjects = new Map([]),
+		SubObjects = new Map([
+			["GameState", new GTGameState()],
+			["TeamState", new GTTeamState()],
+			["ObjectiveState", new GTObjectiveState()],
+		]),
 	) {
 		super(Owner, SubObjects);
 	}
@@ -520,10 +526,7 @@ class GTGameContainer extends GTBaseObject {
 class GTGameState extends GTBaseObject {
 	constructor(
 		Owner,
-		SubObjects = new Map([
-			["TeamState", new GTTeamState()],
-			["ObjectiveState", new GTObjectiveState()],
-		]),
+		SubObjects = new Map(),
 	) {
 		super(Owner, SubObjects);
 	}
