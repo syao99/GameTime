@@ -99,7 +99,7 @@ class timer {
 }
 
 
-// 01 enums
+// 01 enums & globals
 
 const Team = Object.freeze({
 	NONE: "None",
@@ -272,10 +272,19 @@ const ValidationType = Object.freeze({
 });
 
 const DefaultPresets = [
-
+	{},
 ];
 
-const PresetTemplate = (params) => `<button id="${params.selfID}">${params.displayName}</button>`
+const PresetBtnTemplate = (params) => `
+<button id="${params.selfID}">${params.displayName}</button>
+`;
+
+SetPage = (page) => {
+	Object.keys(AppPage).forEach(key => {
+		elemByID(AppPage[key]).hide();
+	});
+	elemByID(page).show();
+}
 
 // 02 base framework classes
 
@@ -416,24 +425,27 @@ class gtTimer extends gtTickable {
 	}
 }
 
-class gtUIBinding extends gtBaseObject {
+class gtUIBinding {
 	constructor(
 		owner,
-		subObjects = new Map(),
 		initValue = "0",
 		bindingType = UIBindingType.VALUE,
 		// The default template now takes (newValue, selfID) as arguments.
 		template = (params) => `<div id="${params.selfID}">${params.displayName} <input type="text" id="${params.selfID}+_input" value="${params.newValue}" /></div>`,
 		validate = (newValue, oldValue) => newValue,
 		templateParams,
+		buttonClickHold = -1,
+		buttonOnClick = () => {}
 	) {
-		super(owner, subObjects);
+		this.owner = owner;
 		this.initValue = initValue;
 		this.bindingType = bindingType;
 		this.template = template;
 		this.validate = validate;
 		this.templateParams = templateParams || {newValue: this.initValue, hostID: "ins-target", selfID: "bind-elem", displayName: "Field"};
+		this.buttonOnClick = buttonOnClick;
 		//this.displayName = displayName;
+
 		this.hostElem = undefined;
 		this.thisElem = undefined;
 
@@ -446,14 +458,16 @@ class gtUIBinding extends gtBaseObject {
 			if (this.bindingType === UIBindingType.VALUE && this.thisElem) {
 				this.thisElem.addEventListener("change", this.listener);
 			}
+			if (buttonClickHold === 0)
+				this.thisElem.addEventListener("click", this.buttonOnClick);
 		}
 	}
 	setValue(newValue) {
 		this.lastValue = newValue;
 		if (!this.thisElem) return;
 		this.templateParams.newValue = newValue;
-		this.thisElem.outerHTML = this.template(this.templateParams);
-		return;
+		//this.thisElem.outerHTML = this.template(this.templateParams);
+		//return;
 		switch (this.bindingType) {
 		case UIBindingType.INNERTEXT:
 			this.thisElem.innerText = newValue;
@@ -505,11 +519,10 @@ class gtUIBinding extends gtBaseObject {
 	}
 }
 	
-class gtConfigProp extends gtBaseObject {
+class gtConfigProp {
 	// A wrapper for setting up UIBinding form DOM elements.
 	constructor(
 		owner,
-		subObjects = new Map(),
 		displayName,
 		type,
 		isReadOnly,
@@ -519,7 +532,7 @@ class gtConfigProp extends gtBaseObject {
 		options, // For radio or select
 		templateParams
 	) {
-		super(owner, subObjects);
+		this.owner = owner;
 		this.displayName = displayName;
 		this.type = type;
 		this.isReadOnly = isReadOnly;
@@ -528,20 +541,13 @@ class gtConfigProp extends gtBaseObject {
 		this.valMax = valMax;
 		this.options = options;
 		this.templateParams = templateParams;
-		this.subObjects.set("configBinding", new gtUIBinding(
+		this.configBinding = new gtUIBinding(
 			this,
-			new Map(),
 			defaultValue,
-			this.getConfigTemplate(type),
-			this.getConfigValidation(type),
+			ConfigPropTypeTemplate[type],
+			ValidationType[type],
 			templateParams
 		));
-	}
-	getConfigTemplate(useType) {
-		return ConfigPropTypeTemplate[type];
-	}
-	getConfigValidation(useType) {
-		return () => {};
 	}
 	getValue() {
 		
@@ -939,7 +945,7 @@ class gcHillPost extends gtGameComponent {
 
 // 05 statics
 
-class confirmAction {
+/* class confirmAction {
 	constructor(divID = "confirm_dialog") {
 		this.btnElem = $(`#${divID}`);
 	}
@@ -962,9 +968,9 @@ class confirmAction {
 	cancel() {
 
 	}
-}
+} */
 
-class gtLoadStatics {
+/* class gtLoadStatics {
 	onCreateNewPreset() {}
 	onPastePreset() {}
 	onLoadPreset(presetID) {}
@@ -981,7 +987,7 @@ class gtGameStatics {
 	onPause() {}
 	onStop() {}
 	onBack() {}
-};
+}; */
 
 // 06 app
 
@@ -1000,61 +1006,87 @@ class gtGameStatics {
 }; */
 
 class gtConfigManager {
-	constructor(parent) {
-		this.parent = parent;
-		this.parent.setPage(AppPage.LOAD);
+	constructor(owner) {
+		this.owner = owner;
+		SetPage(AppPage.LOAD);
 		this.loadPresets();
 		elemByID("btn_new_preset").addEventListener("click", () => this.newPreset());
 		elemByID("btn_paste_preset").addEventListener("click", () => this.pastePreset());
+		elemByID("btn_edit_preset").addEventListener("click", () => this.editPreset());
+		elemByID("btn_play").addEventListener("click", () => this.goToPlay());
+		elemByID("btn_back_from_config").addEventListener("click", () => this.backToLoad());
+		elemByID("btn_back_from_game").addEventListener("click", () => this.backToLoad());
+		elemByID("btn_copy_preset").addEventListener("click", () => this.copyPreset());
+		elemByID("btn_del_preset").addEventListener("click", () => this.deletePreset());
+		elemByID("btn_save_preset").addEventListener("click", () => this.savePreset());
 	}
-	presets;
+	presets = [];
 	currentPresetIndex = -1;
+	currentPreset = {};
 	loadPresets() {
 		this.presets = localStorage.getItem("gtPresets");
 		if (!this.presets) this.presets = DefaultPresets;
 		// init button templates
-	}
-	savePreset(index, preset) {
-		if (index in this.presets) this.presets[index] = preset;
-		else this.presets.add(preset);
-		localStorage.setItem("gtPresets", this.presets);
-	}
-	deletePreset(index) {
-		this.presets.splice(index, 1);
-		localStorage.setItem("gtPresets", this.presets);
+
 	}
 	newPreset() {
 		console.log("new preset" + this.presets.length);
 		this.currentPresetIndex = this.presets.length;
 		//this.presets.push();
-		this.parent.setPage(AppPage.CONFIG);
+
+		SetPage(AppPage.CONFIG);
 	}
 	pastePreset() {
 		console.log("paste preset");
+	}
+	editPreset() {
+
+	}
+	goToPlay() {
+		this.owner.goToPlay()
+	}
+	backToLoad() {
+		this.currentPresetIndex = -1;
+		this.currentPreset = {};
+		SetPage(AppPage.LOAD);
+	}
+	copyPreset() {
+		console.log("copy preset");
+	}
+	savePreset() {
+		let index = this.currentPresetIndex;
+		let preset = this.currentPreset;
+		if (index in this.presets) this.presets[index] = preset;
+		else this.presets.add(preset);
+		localStorage.setItem("gtPresets", this.presets);
+	}
+	deletePreset() {
+		let index = this.currentPresetIndex;
+		this.presets.splice(index, 1);
+		localStorage.setItem("gtPresets", this.presets);
+	}
+	
+	
+}
+
+class gtGameManager {
+	constructor(owner) {
+		this.owner = owner;
 	}
 }
 
 class gtApp {
 	configManager;
-	gameState;
-	teamState;
-	objectiveState;
-	setPage(page) {
-		Object.keys(AppPage).forEach(key => {
-			elemByID(AppPage[key]).hide();
-			console.log(AppPage[key]);
-		});
-		elemByID(page).show();
+	gameManager;
+	goToPlay(){
+		SetPage(AppPage.GAME);
 	}
 	play() {}
 	pause() {}
 	stop() {}
 	init() {
 		this.configManager = new gtConfigManager(this);
-		
-		this.gameState = new gtGameState();
-		this.teamState = new gtTeamState();
-		this.objectiveState = new gtObjectiveState();
+		this.gameManager = new gtGameManager(this);
 	}
 }
 

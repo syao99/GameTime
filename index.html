@@ -36,21 +36,22 @@
 		<button id="">Preset 4</button>
 		<button id="">Preset 5</button>
 	</div>
+	<button id="btn_edit_preset"><i class="fa fa-edit"></i> Edit</button>
+	<button id="btn_play"><i class="fa fa-play"></i>Play</button>
 </main>
 
 <main id="config">
 	<section id="setup_controls">
 		<h1>Game Setup</h1>
-		<button id="btn_back"><i class="fa fa-chevron-left"></i>Back</button>
-		<button id="btn_copy"><i class="fa fa-copy"></i>Copy</button>
-		<button id="btn_del"><i class="fa fa-trash"></i>Delete</button>
+		<button id="btn_back_from_config"><i class="fa fa-chevron-left"></i>Back</button>
+		<button id="btn_copy_preset"><i class="fa fa-copy"></i>Copy</button>
+		<button id="btn_del_preset"><i class="fa fa-trash"></i>Delete</button>
+		<button id="btn_save_preset"><i class="fa fa-save"></i>Save</button>
 		<div id="confirm_dialog">
-			<p>Are You Sure? Hold to confirm.</p>
+			<p>Are You Sure?</p>
 			<button class="confirm-btn"><i class="fa fa-close"></i></button>
 			<button class="cancel-btn"><i class="fa fa-check"></i></button>
 		</div>
-		<button id="btn_save"><i class="fa fa-save"></i>Save</button>
-		<button id="btn_play"><i class="fa fa-play"></i>Play</button>
 	</section>
 	<section id="gamemode_universal">
 		<h4>Game Options</h4>
@@ -94,7 +95,7 @@
 <main id="game">
 	<h1>{{ gameMode }}</h1>
 	<section id="game_controls">
-
+		<button id="btn_back_from_game"><i class="fa fa-chevron-left"></i>Back</button>
 	</section>
 	
 	<div id="gameplay_universal1">
