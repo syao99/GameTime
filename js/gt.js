@@ -1,5 +1,6 @@
 /*
 contents:
+00 overloads, shortcuts, helpers
 01 enums
 02 base framework classes
 03 specific framework classes
@@ -7,6 +8,96 @@ contents:
 05 statics
 06 app
 */
+
+// 00 overloads, shortcuts, helpers
+HTMLElement.prototype.show = function() { this.classList.remove("hide"); }
+HTMLElement.prototype.hide = function() { this.classList.add("hide"); }
+Array.prototype.isValidIndex = function(index) { return (index in this) }
+const $ = (selector) => document.querySelector(selector);
+const elemByID = (ID) => document.getElementById(ID);
+class timer {
+	constructor(
+		isCountingDown = true,
+		duration = 300000, // 300000ms = 5 mins
+		name = "timer",
+		isActive = false,
+		tickResolution = TickInterval.EVERYSECOND, // in milliseconds
+		onStart = () => { console.log("onStart"); },
+		onTick = (deltaTime) => { console.log("onTick" + deltaTime); },
+		onEnd = () => { console.log("onEnd"); }
+	) {
+		this.isCountingDown = isCountingDown;
+		this.name = name;
+		this.duration = duration;
+		this.isActive = isActive;
+		this.tickResolution = tickResolution;
+		this.currentStartTime = 0;
+		this.lastTickTime = 0;
+		this.onStart = onStart;
+		this.onTick = onTick;
+		this.onEnd = onEnd;
+		this._intervalId = null; // private property for our internal ticking loop
+	}
+	getCurrentTime() {
+		let elapsed = performance.now() - this.currentStartTime;
+		return this.isCountingDown ? this.duration - elapsed : elapsed;
+	}
+	tick() {
+		console.log("tick");
+		// If the timer is not active, do nothing.
+		if (!this.isActive) return;
+		
+		const currentTime = this.getCurrentTime();
+		// Here you could add code to update a display or trigger an event per tick
+		this.onTick(currentTime);
+
+		// Check if the timer has reached its end.
+		if (this.isCountingDown && currentTime <= 0) {
+			this.stop();
+			this.onEnd();
+		} else if (!this.isCountingDown && currentTime >= this.duration) {
+			this.stop();
+			this.onEnd();
+		}
+	}
+	play() {
+		if (!this.isActive) {
+			// Set the start time if this is the first play
+			if (this.currentStartTime === 0) {
+				this.currentStartTime = performance.now();
+				this.onStart();
+			}
+			this.isActive = true;
+			// Start a recurring interval to update the timer
+			this._intervalId = setInterval(() => this.tick(), this.tickResolution);
+		}
+	}
+	pause() {
+		this.isActive = false;
+		if (this._intervalId !== null) {
+			clearInterval(this._intervalId);
+			this._intervalId = null;
+		}
+	}
+	stop() {
+		this.isActive = false;
+		if (this._intervalId !== null) {
+			clearInterval(this._intervalId);
+			this._intervalId = null;
+		}
+		// Optionally, you could reset currentStartTime here if desired:
+		// this.currentStartTime = 0;
+	}
+	restart() {
+		this.currentStartTime = performance.now();
+	}
+	playFromStart() {
+		this.stop();
+		this.restart();
+		this.play();
+	}
+}
+
 
 // 01 enums
 
@@ -50,7 +141,7 @@ const ConfigPropTypeTemplate = Object.freeze({
 	TIMEHHMMSS: () => {},
 	TIMEMMSS: (params) =>
 		`
-		<label class="line-item">
+		<label id="${params.containerID}" class="line-item">
 			${params.displayName} <input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.newValuemm}" />m
 			&nbsp;:&nbsp;
 			<input type="number" id="${params.selfID}_secs" min="0" max="59" value="${params.newValuess}" />s
@@ -58,32 +149,32 @@ const ConfigPropTypeTemplate = Object.freeze({
 		`,
 	TIMESS: (params) =>
 		`
-		<label class="line-item">
+		<label id="${params.containerID}" class="line-item">
 			<input type="number" id="${params.selfID}" min="0" max="59" value="${params.newValue}" />
 			${params.displayName} <input type="number" id="${params.selfID}_secs" min="0" max="59" value="0" />s
 		</label>
 		`,
 	STRING: (params) =>
 		`
-		<label class="line-item">
+		<label id="${params.containerID}" class="line-item">
 			${params.displayName} <input type="text" id="${params.selfID}" value="${params.newValue}" />
 		</label>
 		`,
 	RANGEDINT: (params) =>
 		`
-		<label class="line-item">
+		<label id="${params.containerID}" class="line-item">
 			${params.displayName} <input type="number" id="${params.selfID}" min=${params.min} max=${params.max} value="${params.newValue}" />
 		</label>
 		`,
 	BOOLEAN: (params) =>
 		`
-		<label class="line-item wb wb-switch">
-			${params.displayName} <input type="checkbox" id="${params.selfID}" value="${params.newValue}" />
+		<label id="${params.containerID}" class="line-item wb wb-switch">
+			${params.displayName} <input type="checkbox" id="${params.selfID}" value="${params.newValue}" /><span class="wb"></span>
 		</label>
 		`,
 	SELECT: (params) =>
 		`
-		<label class="line-item wb wb-switch">
+		<label id="${params.containerID}" class="line-item">
 			${params.displayName} <select type="checkbox" id="${params.selfID}">
 			${params.options.map(option => `<option value="${option}">${option}</option>`).join('')}
 			</select>
@@ -100,30 +191,31 @@ const GameComponentType = Object.freeze({
 
 const GameComponentTypeTemplate = Object.freeze({
 	OBJECTIVESTATUSBAR: (params) => `
-		<div id="${params.selfID}" class="prog-meter">
+		<div id="${params.containerID}" class="prog-meter">
 			<div id="" class="prog-bar" style="width: ${params.progBarPercentage}%"></div>
 			<div id="" class="status">${params.newValue}</div>
 		</div>
 	`,
 	SCOREBOARD: (params) => `
-		<div id="" class="game_timer"></div>
-		<div id="" class="scoreboard"></div>
+		<div id="${params.containerID}" class="scoreboard">
+			<div id="${params.selfID}" class="game_timer"></div>
+		</div>
 	`,
 	SCOREBOARDTEAMSECTION: (params) => `
-		<div id="" class="scoreboard-section ${params.team}">
+		<div id="${params.containerID}" class="scoreboard-section ${params.team}">
 			<span class="team">${params.team}</span>
 			<span class="score">${params.score}</span>
 		</div>
 	`,
 	ACTION: (params) => `
-		<button class="large ${params.team}">${params.newValue}</button>
+		<button id="${params.containerID}" class="large ${params.team}">${params.newValue}</button>
 	`,
 });
 
-const AppMode = Object.freeze({
-	LOAD: "Load",
-	CONFIG: "Config",
-	GAME: "Game",
+const AppPage = Object.freeze({
+	LOAD: "load",
+	CONFIG: "config",
+	GAME: "game",
 });
 
 const TriggerType = Object.freeze({
@@ -177,7 +269,13 @@ const ValidationType = Object.freeze({
 		if (NewNumber < 0) return 0;
 		NewNumber = Math.round(NewNumber);
 	}
-})
+});
+
+const DefaultPresets = [
+
+];
+
+const PresetTemplate = (params) => `<button id="${params.selfID}">${params.displayName}</button>`
 
 // 02 base framework classes
 
@@ -318,7 +416,6 @@ class gtTimer extends gtTickable {
 	}
 }
 
-
 class gtUIBinding extends gtBaseObject {
 	constructor(
 		owner,
@@ -326,7 +423,7 @@ class gtUIBinding extends gtBaseObject {
 		initValue = "0",
 		bindingType = UIBindingType.VALUE,
 		// The default template now takes (newValue, selfID) as arguments.
-		template = (params) => `${params.displayName} <input type="text" id="${params.selfID}" value="${params.newValue}" />`,
+		template = (params) => `<div id="${params.selfID}">${params.displayName} <input type="text" id="${params.selfID}+_input" value="${params.newValue}" /></div>`,
 		validate = (newValue, oldValue) => newValue,
 		templateParams,
 	) {
@@ -342,10 +439,10 @@ class gtUIBinding extends gtBaseObject {
 
 		this.lastValue = this.initValue;
 		this.listener = () => { this.tryUpdate(); };
-		this.hostElem = document.querySelector(`#${this.templateParams.hostID}`);
+		this.hostElem = $(`#${this.templateParams.hostID}`);
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML("beforeend", this.template(this.templateParams));
-			this.thisElem = document.querySelector(`#${this.templateParams.selfID}`);
+			this.thisElem = $(`#${this.templateParams.selfID}`);
 			if (this.bindingType === UIBindingType.VALUE && this.thisElem) {
 				this.thisElem.addEventListener("change", this.listener);
 			}
@@ -354,6 +451,9 @@ class gtUIBinding extends gtBaseObject {
 	setValue(newValue) {
 		this.lastValue = newValue;
 		if (!this.thisElem) return;
+		this.templateParams.newValue = newValue;
+		this.thisElem.outerHTML = this.template(this.templateParams);
+		return;
 		switch (this.bindingType) {
 		case UIBindingType.INNERTEXT:
 			this.thisElem.innerText = newValue;
@@ -484,8 +584,6 @@ class gtConfigProp extends gtBaseObject {
 		let elapsed = performance.now() - this.currentStartTime;
 		return this.isCountingDown ? this.duration - elapsed : elapsed;
 	}
-
-	// Internal method called on each tick
 	tick() {
 		console.log("tick");
 		// If the timer is not active, do nothing.
@@ -504,8 +602,6 @@ class gtConfigProp extends gtBaseObject {
 			this.onEnd();
 		}
 	}
-
-	// Start or resume the timer.
 	Play() {
 		if (!this.isActive) {
 			// Set the start time if this is the first play
@@ -518,8 +614,6 @@ class gtConfigProp extends gtBaseObject {
 			this._intervalId = setInterval(() => this.tick(), this.tickResolution);
 		}
 	}
-
-	// Pause the timer without resetting it.
 	Pause() {
 		this.isActive = false;
 		if (this._intervalId !== null) {
@@ -527,8 +621,6 @@ class gtConfigProp extends gtBaseObject {
 			this._intervalId = null;
 		}
 	}
-
-	// Stop the timer entirely (pausing and clearing the interval)
 	Stop() {
 		this.isActive = false;
 		if (this._intervalId !== null) {
@@ -662,15 +754,6 @@ finish this shit: bottom-up, or top-down, don't give a fuck
 	stop() {}
 } */
 
-class gtGameContainer {
-	GameState = new gtGameState();
-	TeamState = new gtTeamState();
-	ObjectiveState = new gtObjectiveState();
-	play() {}
-	pause() {}
-	stop() {}
-}
-
 class gtGameState extends gtBaseObject {
 	constructor(
 		owner,
@@ -678,6 +761,10 @@ class gtGameState extends gtBaseObject {
 	) {
 		super(owner, subObjects);
 	}
+	/*
+	config: game name, type, countdown, time limit, score limit, teams
+	game: 
+	*/
 }
 
 class gtTeamState extends gtBaseObject {
@@ -701,6 +788,8 @@ class gtObjectiveState extends gtBaseObject {
 class gtGameModule extends gtBaseObject {
 
 }
+
+
 
 // 03b old
 
@@ -848,13 +937,11 @@ class gcHillPost extends gtGameComponent {
 
 // 04 state objects
 
-
-
 // 05 statics
 
 class confirmAction {
 	constructor(divID = "confirm_dialog") {
-		this.btnElem = document.querySelector(`#${divID}`);
+		this.btnElem = $(`#${divID}`);
 	}
 	template = () => `
 		<div id="confirm_dialog">
@@ -877,16 +964,23 @@ class confirmAction {
 	}
 }
 
-class gtStatics {
+class gtLoadStatics {
 	onCreateNewPreset() {}
 	onPastePreset() {}
 	onLoadPreset(presetID) {}
-
+	onNewPreset() {}
+};
+class gtConfigStatics {
 	onBackToLoad() {}
 	onCopyPreset() {}
 	onDeletePreset() {}
 	onSavePreset() {}
 	onPlay() { app.gameContainer.play(); }
+};
+class gtGameStatics {
+	onPause() {}
+	onStop() {}
+	onBack() {}
 };
 
 // 06 app
@@ -905,17 +999,84 @@ class gtStatics {
 	};
 }; */
 
+class gtConfigManager {
+	constructor(parent) {
+		this.parent = parent;
+		this.parent.setPage(AppPage.LOAD);
+		this.loadPresets();
+		elemByID("btn_new_preset").addEventListener("click", () => this.newPreset());
+		elemByID("btn_paste_preset").addEventListener("click", () => this.pastePreset());
+	}
+	presets;
+	currentPresetIndex = -1;
+	loadPresets() {
+		this.presets = localStorage.getItem("gtPresets");
+		if (!this.presets) this.presets = DefaultPresets;
+		// init button templates
+	}
+	savePreset(index, preset) {
+		if (index in this.presets) this.presets[index] = preset;
+		else this.presets.add(preset);
+		localStorage.setItem("gtPresets", this.presets);
+	}
+	deletePreset(index) {
+		this.presets.splice(index, 1);
+		localStorage.setItem("gtPresets", this.presets);
+	}
+	newPreset() {
+		console.log("new preset" + this.presets.length);
+		this.currentPresetIndex = this.presets.length;
+		//this.presets.push();
+		this.parent.setPage(AppPage.CONFIG);
+	}
+	pastePreset() {
+		console.log("paste preset");
+	}
+}
+
 class gtApp {
-	constructor() {}
-	gameContainer;
-	run() {
-		this.gameContainer = new gtGameContainer();
+	configManager;
+	gameState;
+	teamState;
+	objectiveState;
+	setPage(page) {
+		Object.keys(AppPage).forEach(key => {
+			elemByID(AppPage[key]).hide();
+			console.log(AppPage[key]);
+		});
+		elemByID(page).show();
+	}
+	play() {}
+	pause() {}
+	stop() {}
+	init() {
+		this.configManager = new gtConfigManager(this);
+		
+		this.gameState = new gtGameState();
+		this.teamState = new gtTeamState();
+		this.objectiveState = new gtObjectiveState();
 	}
 }
 
 let app = new gtApp();
 
-document.addEventListener("DOMContentLoaded", app.run());
+/* class pageContainer {
+
+}
+
+let app = {
+	load: {
+		setPage: () => $("#load").classList.add();
+	}
+	config: {
+
+	}
+	game: {
+
+	}
+} */
+
+document.addEventListener("DOMContentLoaded", app.init());
 
 //
 

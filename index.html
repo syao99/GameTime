@@ -26,8 +26,8 @@
 
 <main id="load">
 	<h3>Game Selection</h3>
-	<button id="new_game"><i class="fa fa-plus"></i> Create New Preset</button>
-	<button id="new_game"><i class="fa fa-paste"></i> Paste Preset</button>
+	<button id="btn_new_preset"><i class="fa fa-plus"></i> Create New Preset</button>
+	<button id="btn_paste_preset"><i class="fa fa-paste"></i> Paste Preset</button>
 	<div class="button_group" id="game_presets">
 		<!--for each preset-->
 		<button id="">Preset 1</button>
@@ -52,13 +52,14 @@
 		<button id="btn_save"><i class="fa fa-save"></i>Save</button>
 		<button id="btn_play"><i class="fa fa-play"></i>Play</button>
 	</section>
-	<label class="line-item">Game Name <input type="text" id="game_name" value="NewGame" /></label>
-	<label class="line-item">Game Type <select id="game_type"><option>Timer Only</option><option>Team Deathmatch</option><option>King of the Hill / Outpost Capture</option><option>Disarm</option><option>Trouble in Traitor Town</option></select></label>
 	<section id="gamemode_universal">
-		<h4>Global Options</h4>
+		<h4>Game Options</h4>
+		<label class="line-item">Game Name <input type="text" id="game_name" value="NewGame" /></label>
+		<label class="line-item">Game Type <select id="game_type"><option>Timer Only</option><option>Team Deathmatch</option><option>King of the Hill / Outpost Capture</option><option>Disarm</option><option>Trouble in Traitor Town</option></select></label>
 		<label class="line-item">Countdown <input type="number" id="countdown_mins" min="00" max="59" value="00" step="01" />&nbsp;:&nbsp;<input type="number" id="countdown_secs" min="0" max="59" value="05" step="1" />s</label>
 		<label class="line-item">Time Limit <input type="number" id="timelimit_mins" min="00" max="59" value="10" />m&nbsp;:&nbsp;<input type="number" id="timelimit_secs" min="0" max="59" value="00" />s</label>
 		<label class="line-item">Score Limit <input type="number" id="scorelimit" min="0" max="10000" value="100" />pts</label>
+		<label class="line-item wb wb-switch">Red Team <input type="checkbox" id="scorelimit" value="red" /><span class="wb"></span></label>
 	</section>
 	<section id="gamemode_hillpost">
 		<h4>King of the Hill / Outpost</h4>
@@ -118,7 +119,7 @@
 
 <footer>
 	<p>GameTime by <a href ="">Input Eater Creations</a></p>
-	<p>Built with Javascript, <a href ="">Font Awesome</a>, & <a href ="">Webbits</a></p>
+	<p>Built with Javascript, <a href ="https://fontawesome.com/">Font Awesome</a>, & <a href ="https://syao99.github.io/webbits/">Webbits</a></p>
 </footer>
 
 <!--<section>
