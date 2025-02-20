@@ -12,6 +12,11 @@ contents:
 // 00 overloads, shortcuts, helpers
 HTMLElement.prototype.show = function() { this.classList.remove("hide"); }
 HTMLElement.prototype.hide = function() { this.classList.add("hide"); }
+if (!('contains' in String.prototype)) {
+	String.prototype.contains = function(str, startIndex = 0) {
+		return ''.indexOf.call(this, str, startIndex) !== -1;
+	};
+}
 Array.prototype.isValidIndex = function(index) { return (index in this) }
 const $ = (selector) => document.querySelector(selector);
 const elemByID = (ID) => document.getElementById(ID);
@@ -547,7 +552,7 @@ class gtConfigProp {
 			ConfigPropTypeTemplate[type],
 			ValidationType[type],
 			templateParams
-		));
+		);
 	}
 	getValue() {
 		
