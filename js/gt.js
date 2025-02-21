@@ -102,6 +102,34 @@ class timer {
 		this.play();
 	}
 }
+getNestedValue = (obj, keys) => {
+	return keys.reduce((current, key) => {
+		return current ? current[key] : undefined;
+	}, obj);
+}
+setNestedValue = (obj, keys, value) => {
+	// Navigate to the object immediately before the target property.
+	const lastKey = keys.pop();
+	const target = keys.reduce((current, key) => {
+		if (current[key] === undefined) current[key] = {};
+		return current[key];
+	}, obj);
+	target[lastKey] = value;
+}
+getKeysAsArray = (obj) => {
+	let arr = []
+	Object.keys(obj).forEach(key => {
+		arr.push(key);
+	});
+	return arr;
+}
+getValuesAsArray = (obj) => {
+	let arr = []
+	Object.values(obj).forEach(key => {
+		arr.push(key);
+	});
+	return arr;
+}
 
 
 // 01 enums & globals
@@ -179,8 +207,6 @@ const UIBindingTypeValueSource = Object.freeze({
 	STATUSBAR: UIValueSource.CSSWIDTH,
 	SIMPLETEXT: UIValueSource.INNERTEXT,
 });
-
-
 
 const UIBindingTypeTemplate = Object.freeze({
 	TIMEHHMMSS: () => `
@@ -317,6 +343,9 @@ const TickInterval = Object.freeze({
 });
 
 const ValidationFunction = Object.freeze({
+	NONE: (newValue, oldValue) => {
+		return newValue;
+	},
 	NUMBER: (newValue, oldValue) => {
 		let newNumber = Number(newValue);
 		if (newNumber) return newNumber;
@@ -1079,8 +1108,7 @@ class gtUIBinding {
 		hostID = "ins-target",
 		buttonClickHold = true,
 		buttonOnClick = () => {},
-		updateTargetObj,
-		updateTargetKey,
+		updateTarget,
 	) {
 		this.owner = owner;
 		this.UISyncMode = UISyncMode;
@@ -1091,8 +1119,7 @@ class gtUIBinding {
 		this.hostID = hostID;
 		this.buttonClickHold = buttonClickHold;
 		this.buttonOnClick = buttonOnClick;
-		this.updateTargetObj = updateTargetObj;
-		this.updateTargetKey = updateTargetKey;
+		this.updateTarget = updateTarget;
 
 		this.hostElem;
 		this.thisElem;
@@ -1148,9 +1175,7 @@ class gtUIBinding {
 		if (this.owner && typeof this.owner.onUpdateValue === 'function') {
 			this.owner.onUpdateValue(this, newValue);
 		}
-		if (this.owner) {
-			this.owner[this.updateTargetObj][this.updateTargetKey] = newValue;
-		}
+		if (this.owner) if (getNestedValue(this.owner, this.updateTarget)) setNestedValue(this.owner, this.updateTarget, newValue);
 	}
 	showHide(isShowing) {
 		if (!this.thisElem) return;
@@ -1309,16 +1334,35 @@ class gmUniversal extends gtModule {
 			this,
 			UISyncMode.TODATA,
 			UIValueSource.VALUE,
-			{selfID: "game_name", displayName: "Game Name", value: "New Game"},
+			{
+				selfID: "game_name",
+				displayName: "Game Name",
+				value: "New Game",
+			},
 			UIBindingTypeTemplate.STRING,
 			ValidationFunction.STRING,
 			"setup_controls",
 			false,
 			() => {},
-			"config",
-			"gameName",
+			["config","gameName"],
 		),
-		gameType: ObjectiveType.NONE,
+		gameType: new gtUIBinding(
+			this,
+			UISyncMode.TODATA,
+			UIValueSource.VALUE,
+			{
+				selfID: "game_type",
+				displayName: "Game Type",
+				value: ObjectiveType.NONE,
+				options: getValuesAsArray(ObjectiveType),
+			},
+			UIBindingTypeTemplate.SELECT,
+			ValidationFunction.NONE,
+			"setup_controls",
+			false,
+			() => {},
+			["config","gameType"],
+		),
 		countdown: 5000,
 		timeLimit: 600000,
 		scoreLimit: 10,
