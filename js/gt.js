@@ -317,19 +317,19 @@ const TickInterval = Object.freeze({
 });
 
 const ValidationFunction = Object.freeze({
-	NUMBER: (NewValue, OldValue) => {
-		let NewNumber = Number(NewValue);
-		if (NewNumber) return NewNumber;
-		else return OldValue;
+	NUMBER: (newValue, oldValue) => {
+		let newNumber = Number(newValue);
+		if (newNumber) return newNumber;
+		else return oldValue;
 		//let Regex = new RegExp('/^\d+$/');
 	},
-	UINT: (NewValue, OldValue) => {
-		let NewNumber = ValidationFunction.NUMBER(NewValue, OldValue);
-		if (NewNumber < 0) return 0;
-		NewNumber = Math.round(NewNumber);
+	UINT: (newValue, oldValue) => {
+		let newNumber = ValidationFunction.NUMBER(newValue, oldValue);
+		if (newNumber < 0) return 0;
+		newNumber = Math.round(newNumber);
 	},
-	STRING: (NewValue, OldValue) => {
-
+	STRING: (newValue, oldValue) => {
+		return newValue;
 	},
 });
 
@@ -485,7 +485,7 @@ class gtTimer extends gtTickable {
 	}
 }
 
-class gtUIBindingOld {
+/* class gtUIBindingOld {
 	constructor(
 		owner,
 		initValue = "0",
@@ -577,7 +577,7 @@ class gtUIBindingOld {
 		}
 		super.release();
 	}
-}
+} */
 	
 /* class gtConfigProp {
 	// A wrapper for setting up UIBinding form DOM elements.
@@ -1079,7 +1079,8 @@ class gtUIBinding {
 		hostID = "ins-target",
 		buttonClickHold = true,
 		buttonOnClick = () => {},
-		updateTarget,
+		updateTargetObj,
+		updateTargetKey,
 	) {
 		this.owner = owner;
 		this.UISyncMode = UISyncMode;
@@ -1090,23 +1091,19 @@ class gtUIBinding {
 		this.hostID = hostID;
 		this.buttonClickHold = buttonClickHold;
 		this.buttonOnClick = buttonOnClick;
-		this.updateTarget = updateTarget;
+		this.updateTargetObj = updateTargetObj;
+		this.updateTargetKey = updateTargetKey;
 
 		this.hostElem;
 		this.thisElem;
 		this.lastValue;
+		this.changeListener = () => { this.tryUpdate() }
 		this.hostElem = $(`#${this.hostID}`);
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML("beforeend", this.template(this.templateParams));
 			this.thisElem = $(`#${this.templateParams.selfID}`);
-			if (
-				(
-					this.valueSource.source === UIValueSource.ATTRIBUTE
-					&& this.valueSource.attribute === "value"
-				)
-				&& this.thisElem
-			) {
-				this.thisElem.addEventListener("change", this.tryUpdate);
+			if (this.valueSource === UIValueSource.VALUE && this.thisElem) {
+				this.thisElem.addEventListener("change", this.changeListener);
 			}
 			if (!buttonClickHold) this.thisElem.addEventListener("click", this.buttonOnClick);
 		}
@@ -1143,15 +1140,17 @@ class gtUIBinding {
 		}
 	}
 	tryUpdate() {
-		const newValue = this.validate(this.getValue(), this.lastValue);
+		//const newValue = this.validate(this.getValue(), this.lastValue);
+		const newValue = this.getValue();
 		console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue}`);
 		if (newValue === this.lastValue) return;
 		this.setValue(newValue);
 		if (this.owner && typeof this.owner.onUpdateValue === 'function') {
 			this.owner.onUpdateValue(this, newValue);
 		}
-		//if (typeof this.updateTarget === typeof newValue)
-		//this.updateTarget
+		if (this.owner) {
+			this.owner[this.updateTargetObj][this.updateTargetKey] = newValue;
+		}
 	}
 	showHide(isShowing) {
 		if (!this.thisElem) return;
@@ -1316,13 +1315,15 @@ class gmUniversal extends gtModule {
 			"setup_controls",
 			false,
 			() => {},
-			;() => this.config.gameName,
+			"config",
+			"gameName",
 		),
 		gameType: ObjectiveType.NONE,
 		countdown: 5000,
 		timeLimit: 600000,
 		scoreLimit: 10,
 		teams: [Team.RED, Team.BLUE],
+		
 	};
 	gameState = {
 
@@ -1330,7 +1331,6 @@ class gmUniversal extends gtModule {
 	gameUI = {
 
 	};
-	
 }
 
 class gmTDM extends gtModule {
