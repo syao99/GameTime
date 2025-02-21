@@ -125,6 +125,14 @@ const ObjectiveType = Object.freeze({
 	TTT: "Trouble in Traitor Town",
 });
 
+const ObjectiveTypeClass = Object.freeze({
+	NONE: () => {},
+	TDM: () => new gmTDM(),
+	HILLPOST: () => new gmKOTH(),
+	DISARM: () => {},
+	TTT: () => {},
+});
+
 const TimeUnit = Object.freeze({
 	MILLISECOND: "Millisecond",
 	SECOND: "Second",
@@ -132,7 +140,21 @@ const TimeUnit = Object.freeze({
 	HOUR: "Hour",
 });
 
-const ConfigPropType = Object.freeze({
+const UISyncMode = Object.freeze({
+	TOUI: "ToUI",
+	TODATA: "ToData",
+	BOTH: "Both",
+});
+
+const UIValueSource = Object.freeze({
+	INNERTEXT: "InnerText",
+	VALUE: "Value",
+	CSSWIDTH: "CSSWidth",
+	OTHER: "Other",
+	AUTO: "Auto",
+});
+
+const UIBindingType = Object.freeze({
 	TIMEHHMMSS: "Time HH:MM:SS",
 	TIMEMMSS: "Time MM:SS",
 	TIMESS: "Time Seconds",
@@ -140,41 +162,67 @@ const ConfigPropType = Object.freeze({
 	RANGEDINT: "Ranged Int",
 	BOOLEAN: "Boolean",
 	SELECT: "Select",
+	BUTTON: "Button",
+	STATUSBAR: "StatusBar",
+	SIMPLETEXT: "SimpleText",
 });
 
-const ConfigPropTypeTemplate = Object.freeze({
-	TIMEHHMMSS: () => {},
+const UIBindingTypeValueSource = Object.freeze({
+	TIMEHHMMSS: UIValueSource.VALUE,
+	TIMEMMSS: UIValueSource.VALUE,
+	TIMESS: UIValueSource.VALUE,
+	STRING: UIValueSource.VALUE,
+	RANGEDINT: UIValueSource.VALUE,
+	BOOLEAN: UIValueSource.VALUE,
+	SELECT: UIValueSource.VALUE,
+	BUTTON: UIValueSource.INNERTEXT,
+	STATUSBAR: UIValueSource.CSSWIDTH,
+	SIMPLETEXT: UIValueSource.INNERTEXT,
+});
+
+
+
+const UIBindingTypeTemplate = Object.freeze({
+	TIMEHHMMSS: () => `
+		<label id="${params.containerID}" class="line-item">
+			${params.displayName} <input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.value[0]}" />h
+			&nbsp;:&nbsp;
+			<input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.value[1]}" />m
+			&nbsp;:&nbsp;
+			<input type="number" id="${params.selfID}_secs" min="0" max="59" value="${params.value[2]}" />s
+		</label>
+		`,
 	TIMEMMSS: (params) =>
 		`
 		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.newValuemm}" />m
+			${params.displayName} <input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.value[0]}" />m
 			&nbsp;:&nbsp;
-			<input type="number" id="${params.selfID}_secs" min="0" max="59" value="${params.newValuess}" />s
+			<input type="number" id="${params.selfID}_secs" min="0" max="59" value="${params.value[1]}" />s
 		</label>
 		`,
 	TIMESS: (params) =>
 		`
 		<label id="${params.containerID}" class="line-item">
-			<input type="number" id="${params.selfID}" min="0" max="59" value="${params.newValue}" />
+			<input type="number" id="${params.selfID}" min="0" max="59" value="${params.value}" />
 			${params.displayName} <input type="number" id="${params.selfID}_secs" min="0" max="59" value="0" />s
 		</label>
 		`,
 	STRING: (params) =>
 		`
 		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <input type="text" id="${params.selfID}" value="${params.newValue}" />
+			${params.displayName} <input type="text" id="${params.selfID}" value="${params.value}" />
 		</label>
 		`,
 	RANGEDINT: (params) =>
 		`
 		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <input type="number" id="${params.selfID}" min=${params.min} max=${params.max} value="${params.newValue}" />
+			${params.displayName} <input type="number" id="${params.selfID}" min=${params.min} max=${params.max} value="${params.value}" />
 		</label>
 		`,
 	BOOLEAN: (params) =>
 		`
 		<label id="${params.containerID}" class="line-item wb wb-switch">
-			${params.displayName} <input type="checkbox" id="${params.selfID}" value="${params.newValue}" /><span class="wb"></span>
+			${params.displayName} <input type="checkbox" id="${params.selfID}" value="${params.value}" /><span class="wb"></span>
 		</label>
 		`,
 	SELECT: (params) =>
@@ -184,6 +232,17 @@ const ConfigPropTypeTemplate = Object.freeze({
 			${params.options.map(option => `<option value="${option}">${option}</option>`).join('')}
 			</select>
 		</label>
+		`,
+	BUTTON: (params) =>
+		`
+		<button id="${params.selfID}">${params.value}</button>
+		`,
+	STATUSBAR: (params) =>
+		`
+		`,
+	SIMPLETEXT: (params) =>
+		`
+		<${params.tag}>${params.value}</${params.tag}>
 		`,
 });
 
@@ -257,12 +316,7 @@ const TickInterval = Object.freeze({
 	EVERYSECOND: 1000,
 });
 
-const UIBindingType = Object.freeze({
-	INNERTEXT: "InnerText",
-	VALUE: "Value",
-});
-
-const ValidationType = Object.freeze({
+const ValidationFunction = Object.freeze({
 	NUMBER: (NewValue, OldValue) => {
 		let NewNumber = Number(NewValue);
 		if (NewNumber) return NewNumber;
@@ -270,10 +324,13 @@ const ValidationType = Object.freeze({
 		//let Regex = new RegExp('/^\d+$/');
 	},
 	UINT: (NewValue, OldValue) => {
-		let NewNumber = ValidationType.NUMBER(NewValue, OldValue);
+		let NewNumber = ValidationFunction.NUMBER(NewValue, OldValue);
 		if (NewNumber < 0) return 0;
 		NewNumber = Math.round(NewNumber);
-	}
+	},
+	STRING: (NewValue, OldValue) => {
+
+	},
 });
 
 const DefaultPresets = [
@@ -294,7 +351,7 @@ SetPage = (page) => {
 // 02 base framework classes
 
 // Assuming GTBaseObject has been defined and includes a proper release() method.
-class gtBaseObject {
+/* class deprecated_gtBaseObject {
 	constructor(owner, subObjects = new Map()) {
 		this.owner = owner;
 		this.subObjects = subObjects;
@@ -324,17 +381,16 @@ class gtBaseObject {
 		this.subObjects.set(name, obj);
 	}
 	getOwner() { return this.owner; }
-}
+} */
+
 	
-class gtBoilerplateClass extends gtBaseObject {
-	constructor(owner, subObjects = new Map()) {
-		super(owner, subObjects);
-	}
-}
-	
-class gtTickable extends gtBaseObject {
-	constructor(owner, subObjects = new Map(), tickInterval = 1000, isTickEnabled = false) {
-		super(owner, subObjects);
+class gtTickable {
+	constructor(
+		owner,
+		tickInterval = 1000,
+		isTickEnabled = false
+	) {
+		this.owner = owner;
 		this.tickInterval = tickInterval;
 		this.isTickEnabled = isTickEnabled;
 		this.lastUpdateTime = 0;
@@ -388,13 +444,12 @@ class gtTickable extends gtBaseObject {
 class gtTimer extends gtTickable {
 	constructor(
 		owner,
-		subObjects = new Map(),
 		tickInterval = 1000,
 		isTickEnabled = false,
 		isCountingUpwards,
 		duration = 300000
 	) {
-		super(owner, subObjects, tickInterval, isTickEnabled);
+		super(owner, tickInterval, isTickEnabled);
 		this.isCountingUpwards = isCountingUpwards;
 		this.duration = duration;
 		this.currentTime = 0;
@@ -430,11 +485,11 @@ class gtTimer extends gtTickable {
 	}
 }
 
-class gtUIBinding {
+class gtUIBindingOld {
 	constructor(
 		owner,
 		initValue = "0",
-		bindingType = UIBindingType.VALUE,
+		bindingType = UIValueSyncType.VALUE,
 		// The default template now takes (newValue, selfID) as arguments.
 		template = (params) => `<div id="${params.selfID}">${params.displayName} <input type="text" id="${params.selfID}+_input" value="${params.newValue}" /></div>`,
 		validate = (newValue, oldValue) => newValue,
@@ -460,7 +515,7 @@ class gtUIBinding {
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML("beforeend", this.template(this.templateParams));
 			this.thisElem = $(`#${this.templateParams.selfID}`);
-			if (this.bindingType === UIBindingType.VALUE && this.thisElem) {
+			if (this.bindingType === UIValueSyncType.VALUE && this.thisElem) {
 				this.thisElem.addEventListener("change", this.listener);
 			}
 			if (buttonClickHold === 0)
@@ -474,10 +529,10 @@ class gtUIBinding {
 		//this.thisElem.outerHTML = this.template(this.templateParams);
 		//return;
 		switch (this.bindingType) {
-		case UIBindingType.INNERTEXT:
+		case UIValueSyncType.INNERTEXT:
 			this.thisElem.innerText = newValue;
 		break;
-		case UIBindingType.VALUE:
+		case UIValueSyncType.VALUE:
 			this.thisElem.value = newValue;
 		break;
 		default:
@@ -487,10 +542,10 @@ class gtUIBinding {
 	getValue() {
 		if (!this.thisElem) return null;
 		switch (this.bindingType) {
-		case UIBindingType.INNERTEXT:
+		case UIValueSyncType.INNERTEXT:
 			return this.thisElem.innerText;
 		//break;
-		case UIBindingType.VALUE:
+		case UIValueSyncType.VALUE:
 			return this.thisElem.value;
 		//break;
 		default:
@@ -524,13 +579,12 @@ class gtUIBinding {
 	}
 }
 	
-class gtConfigProp {
+/* class gtConfigProp {
 	// A wrapper for setting up UIBinding form DOM elements.
 	constructor(
 		owner,
 		displayName,
 		type,
-		isReadOnly,
 		defaultValue,
 		valMin,
 		valMax,
@@ -540,7 +594,6 @@ class gtConfigProp {
 		this.owner = owner;
 		this.displayName = displayName;
 		this.type = type;
-		this.isReadOnly = isReadOnly;
 		this.defaultValue = defaultValue;
 		this.valMin = valMin;
 		this.valMax = valMax;
@@ -560,8 +613,8 @@ class gtConfigProp {
 	onUpdateValue(binding, newValue) {
 		
 	}
-}
-	
+} */
+
 
 // todo: impl config property subclasses for each EntryType.
 
@@ -765,40 +818,37 @@ finish this shit: bottom-up, or top-down, don't give a fuck
 	stop() {}
 } */
 
-class gtGameState extends gtBaseObject {
+/* class gtGameState {
 	constructor(
 		owner,
-		subObjects = new Map(),
 	) {
-		super(owner, subObjects);
+		this.owner = owner;
 	}
-	/*
-	config: game name, type, countdown, time limit, score limit, teams
-	game: 
-	*/
-}
+	
+	//config: game name, type, countdown, time limit, score limit, teams
+	//game: 
+	
+} */
 
-class gtTeamState extends gtBaseObject {
+/* class gtTeamState {
 	constructor(
 		owner,
-		subObjects = new Map(),
 	) {
-		super(owner, subObjects);
+		this.owner = owner;
 	}
 }
 
-class gtObjectiveState extends gtBaseObject {
+class gtObjectiveState {
 	constructor(
 		owner,
-		subObjects = new Map(),
 	) {
-		super(owner, subObjects);
+		this.owner = owner;
 	}
 }
 
 class gtGameModule extends gtBaseObject {
 
-}
+} */
 
 
 
@@ -1010,6 +1060,117 @@ class gtGameStatics {
 	};
 }; */
 
+class gtUIBinding {
+	constructor(
+		owner,
+		UISyncMode = UISyncMode.TOUI,
+		valueSource = UIValueSource.INNERTEXT,
+		templateParams = {
+			containerID: "",
+			selfID: "",
+			displayName: "",
+			value: "", // or array for time fields.
+			min: "",
+			max: "",
+			options: [""],
+		},
+		template = (params) => `<div id="${params.containerID}">${params.displayName} <input type="text" id="${params.selfID}+_input" value="${params.value}" /></div>`,
+		validate = (newValue, oldValue) => newValue,
+		hostID = "ins-target",
+		buttonClickHold = true,
+		buttonOnClick = () => {},
+		updateTarget,
+	) {
+		this.owner = owner;
+		this.UISyncMode = UISyncMode;
+		this.valueSource = valueSource;
+		this.templateParams = templateParams;
+		this.template = template;
+		this.validate = validate;
+		this.hostID = hostID;
+		this.buttonClickHold = buttonClickHold;
+		this.buttonOnClick = buttonOnClick;
+		this.updateTarget = updateTarget;
+
+		this.hostElem;
+		this.thisElem;
+		this.lastValue;
+		this.hostElem = $(`#${this.hostID}`);
+		if (this.hostElem) {
+			this.hostElem.insertAdjacentHTML("beforeend", this.template(this.templateParams));
+			this.thisElem = $(`#${this.templateParams.selfID}`);
+			if (
+				(
+					this.valueSource.source === UIValueSource.ATTRIBUTE
+					&& this.valueSource.attribute === "value"
+				)
+				&& this.thisElem
+			) {
+				this.thisElem.addEventListener("change", this.tryUpdate);
+			}
+			if (!buttonClickHold) this.thisElem.addEventListener("click", this.buttonOnClick);
+		}
+	}
+	setValue(newValue) {
+		this.lastValue = newValue;
+		if (!this.thisElem) return;
+		this.templateParams.newValue = newValue;
+		//this.thisElem.outerHTML = this.template(this.templateParams);
+		//return;
+		switch (this.valueSource) {
+		case UIValueSource.INNERTEXT:
+			this.thisElem.innerText = newValue;
+		break;
+		case UIValueSource.VALUE:
+			this.thisElem.value = newValue;
+		break;
+		default:
+		break;
+		}
+	}
+	getValue() {
+		if (!this.thisElem) return null;
+		switch (this.valueSource) {
+		case UIValueSource.INNERTEXT:
+			return this.thisElem.innerText;
+		//break;
+		case UIValueSource.VALUE:
+			return this.thisElem.value;
+		//break;
+		default:
+			return null;
+		//break;
+		}
+	}
+	tryUpdate() {
+		const newValue = this.validate(this.getValue(), this.lastValue);
+		console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue}`);
+		if (newValue === this.lastValue) return;
+		this.setValue(newValue);
+		if (this.owner && typeof this.owner.onUpdateValue === 'function') {
+			this.owner.onUpdateValue(this, newValue);
+		}
+		//if (typeof this.updateTarget === typeof newValue)
+		//this.updateTarget
+	}
+	showHide(isShowing) {
+		if (!this.thisElem) return;
+		if (isShowing) {
+			this.thisElem.classList.add("hide");
+		} else {
+			this.thisElem.classList.remove("hide");
+		}
+	}
+	release() {
+		if (this.thisElem) {
+			this.thisElem.removeEventListener("change", this.listener);
+			this.thisElem.removeEventListener("click", this.listener);
+			this.thisElem.remove();
+		}
+		super.release();
+	}
+}
+
 class gtConfigManager {
 	constructor(owner) {
 		this.owner = owner;
@@ -1070,15 +1231,199 @@ class gtConfigManager {
 		this.presets.splice(index, 1);
 		localStorage.setItem("gtPresets", this.presets);
 	}
-	
-	
 }
 
 class gtGameManager {
 	constructor(owner) {
 		this.owner = owner;
 	}
+	universal = new gmUniversal();
+	gametypeSpecific;// = new gtModule();
+	/* configUI = { // UI bindings corresponding to form. probably move this to gtConfigManager. should map perfectly to config object which holds the actual values. uses ConfigProp
+		universal: { // map these directly to classes?
+			// new gtConfigProp() 1, new gtConfigProp() 2, etc.
+		},
+		gametypeSpecific: {
+
+		}
+	}
+	config = { // actual config data, need a good way for config manager to access and modify this. might be able to class it. serializes directly into JSON preset for local saves and copy/paste preset, using JSON.stringify() and JSON.parse(). do NOT use Map([[],[]]) without a special conversion to/from key/value pairs first!
+		universal: {
+
+		},
+		gametypeSpecific: {
+
+		}
+	}
+	gameUI = {
+		universal: {
+
+		},
+		gametypeSpecific: {
+
+		}
+	}
+	gameState = { // state data diverges from config data. references config data for read-only params and setup, i.e. team instancing.
+		universal: {
+
+		},
+		gametypeSpecific: {
+
+		}
+	} */
 }
+
+class gtModule {
+	constructor(owner) {
+		this.owner = owner;
+	}
+	// objects
+	configUI;
+	config;
+	gameUI;
+	gameState;
+	configUITarget = "";
+	gameUITarget = "";
+}
+
+class gmUniversal extends gtModule {
+	constructor(owner) {
+		super(owner);
+	}
+	config = { // must correspond to configUI
+		gameName: "New Game",
+		gameType: ObjectiveType.NONE,
+		countdown: 5000,
+		timeLimit: 600000,
+		scoreLimit: 10,
+		teams: [Team.RED, Team.BLUE],
+	};
+	configUI = {
+		//test: new gtUIBindingOld(this, );
+		/* gameName: new gtConfigProp(this, "Game Name", EntryType.STRING, "New Game", null, null, null),
+		gameType: new gtConfigProp(this, "Game Type", EntryType.SELECT, ObjectiveType.NONE, null, null, null),
+		countdown: new gtConfigProp(this, "Countdown", EntryType.TIMEMMSS, 5000, 0, -1, null),
+		timeLimit: new gtConfigProp(this, "Time Limit", EntryType.TIMEHHMMSS, 600000, 0, -1, null),
+		scoreLimit: new gtConfigProp(this, "Score Limit", EntryType.RANGEDINT, 10, 0, -1, null),
+		teams: new gtConfigProp(this, "Teams", EntryType.Team, [Team.RED, Team.BLUE], null, null, null), */
+		gameName: new gtUIBinding(
+			this,
+			UISyncMode.TODATA,
+			UIValueSource.VALUE,
+			{selfID: "game_name", displayName: "Game Name", value: "New Game"},
+			UIBindingTypeTemplate.STRING,
+			ValidationFunction.STRING,
+			"setup_controls",
+			false,
+			() => {},
+			;() => this.config.gameName,
+		),
+		gameType: ObjectiveType.NONE,
+		countdown: 5000,
+		timeLimit: 600000,
+		scoreLimit: 10,
+		teams: [Team.RED, Team.BLUE],
+	};
+	gameState = {
+
+	};
+	gameUI = {
+
+	};
+	
+}
+
+class gmTDM extends gtModule {
+	constructor(owner) {
+		super(owner);
+	}
+	configUI = {
+
+	};
+	config = { // must correspond to configUI
+
+	};
+	gameUI = {
+
+	};
+	gameState = {
+		
+	};
+}
+
+class gmKOTH extends gtModule {
+	constructor(owner) {
+		super(owner);
+	}
+	configUI = {
+
+	};
+	config = { // must correspond to configUI
+
+	};
+	gameUI = {
+
+	};
+	gameState = {
+		
+	};
+}
+
+class gmDisarm extends gtModule {
+	constructor(owner) {
+		super(owner);
+	}
+	configUI = {
+
+	};
+	config = { // must correspond to configUI
+
+	};
+	gameUI = {
+
+	};
+	gameState = {
+		
+	};
+}
+
+class gm3T extends gtModule {
+	constructor(owner) {
+		super(owner);
+	}
+	configUI = {
+
+	};
+	config = { // must correspond to configUI
+
+	};
+	gameUI = {
+
+	};
+	gameState = {
+		
+	};
+}
+
+class gmTemplate extends gtModule {
+	constructor(owner) {
+		super(owner);
+	}
+	configUI = {
+
+	};
+	config = { // must correspond to configUI
+
+	};
+	gameUI = {
+
+	};
+	gameState = {
+		
+	};
+}
+
+//etc.
 
 class gtApp {
 	configManager;
