@@ -1,0 +1,7 @@
+current: 
+populate UI after loading presets.
+consider UI improvements for delete & delete all, ignore for now.
+
+bug with configuring objective - remote value (from config object) stops updating after subsequent attempts. check function call.
+
+concepts: raspi terminal app? or ESP32 native app w/ I2C screen

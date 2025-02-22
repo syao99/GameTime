@@ -1,7 +1,7 @@
 /*
 contents:
-00 overloads, shortcuts, helpers
-01 enums
+00 overloads, shortcuts, helpers, statics
+01 enums & globals
 02 base framework classes
 03 specific framework classes
 04 state objects
@@ -9,9 +9,9 @@ contents:
 06 app
 */
 
-// 00 overloads, shortcuts, helpers
-HTMLElement.prototype.show = function() { this.classList.remove("hide"); }
-HTMLElement.prototype.hide = function() { this.classList.add("hide"); }
+// 00 overloads, shortcuts, helpers, statics
+HTMLElement.prototype.show = function() { this.classList.remove('hide'); }
+HTMLElement.prototype.hide = function() { this.classList.add('hide'); }
 if (!('contains' in String.prototype)) {
 	String.prototype.contains = function(str, startIndex = 0) {
 		return ''.indexOf.call(this, str, startIndex) !== -1;
@@ -24,12 +24,12 @@ class timer {
 	constructor(
 		isCountingDown = true,
 		duration = 300000, // 300000ms = 5 mins
-		name = "timer",
+		name = 'timer',
 		isActive = false,
 		tickResolution = TickInterval.EVERYSECOND, // in milliseconds
-		onStart = () => { console.log("onStart"); },
-		onTick = (deltaTime) => { console.log("onTick" + deltaTime); },
-		onEnd = () => { console.log("onEnd"); }
+		onStart = () => { console.log('onStart'); },
+		onTick = (deltaTime) => { console.log('onTick' + deltaTime); },
+		onEnd = () => { console.log('onEnd'); }
 	) {
 		this.isCountingDown = isCountingDown;
 		this.name = name;
@@ -48,7 +48,7 @@ class timer {
 		return this.isCountingDown ? this.duration - elapsed : elapsed;
 	}
 	tick() {
-		console.log("tick");
+		console.log('tick');
 		// If the timer is not active, do nothing.
 		if (!this.isActive) return;
 		
@@ -107,7 +107,7 @@ getNestedValue = (obj, keys) => {
 		return current ? current[key] : undefined;
 	}, obj);
 }
-setNestedValue = (obj, keys, value) => {
+/*setNestedValue = (obj, keys, value) => { // DOESN'T WORK, bugs out after first attempt
 	// Navigate to the object immediately before the target property.
 	const lastKey = keys.pop();
 	const target = keys.reduce((current, key) => {
@@ -115,7 +115,7 @@ setNestedValue = (obj, keys, value) => {
 		return current[key];
 	}, obj);
 	target[lastKey] = value;
-}
+}*/
 getKeysAsArray = (obj) => {
 	let arr = []
 	Object.keys(obj).forEach(key => {
@@ -130,69 +130,78 @@ getValuesAsArray = (obj) => {
 	});
 	return arr;
 }
-
+extractObj = (sourceObj) => {
+	let newObj = {};
+	Object.keys(sourceObj).forEach(key => {
+		const currentObj = sourceObj[key];
+		if (currentObj && typeof currentObj.getValue === 'function') {
+			newObj[key] = currentObj.getValue();
+		}
+	});
+	return newObj;
+}
 
 // 01 enums & globals
 
 const Team = Object.freeze({
-	NONE: "None",
-	ANY: "Any",
-	RED: "Red",
-	BLUE: "Blue",
-	GREEN: "Green",
-	YELLOW: "Yellow",
-	ATTACKERS: "Attackers",
-	DEFENDERS: "Defenders",
+	NONE: 'None',
+	ANY: 'Any',
+	RED: 'Red',
+	BLUE: 'Blue',
+	GREEN: 'Green',
+	YELLOW: 'Yellow',
+	ATTACKERS: 'Attackers',
+	DEFENDERS: 'Defenders',
 });
 
 const ObjectiveType = Object.freeze({
-	NONE: "None, Timer Only",
-	TDM: "Team Deathmatch",
-	HILLPOST: "Hill / Outpost",
-	DISARM: "Disarm",
-	TTT: "Trouble in Traitor Town",
+	NONE: 'None, Timer Only',
+	TDM: 'Team Deathmatch',
+	HILLPOST: 'Hill \/ Outpost',
+	DISARM: 'Disarm',
+	TTT: 'Trouble in Traitor Town',
 });
 
 const ObjectiveTypeClass = Object.freeze({
 	NONE: () => {},
 	TDM: () => new gmTDM(),
 	HILLPOST: () => new gmKOTH(),
-	DISARM: () => {},
-	TTT: () => {},
+	DISARM: () => new gmDisarm(),
+	TTT: () => new gm3T(),
 });
 
 const TimeUnit = Object.freeze({
-	MILLISECOND: "Millisecond",
-	SECOND: "Second",
-	MINUTE: "Minute",
-	HOUR: "Hour",
+	MILLISECOND: 'Millisecond',
+	SECOND: 'Second',
+	MINUTE: 'Minute',
+	HOUR: 'Hour',
 });
 
 const UISyncMode = Object.freeze({
-	TOUI: "ToUI",
-	TODATA: "ToData",
-	BOTH: "Both",
+	TOUI: 'ToUI',
+	TODATA: 'ToData',
+	BOTH: 'Both',
 });
 
 const UIValueSource = Object.freeze({
-	INNERTEXT: "InnerText",
-	VALUE: "Value",
-	CSSWIDTH: "CSSWidth",
-	OTHER: "Other",
-	AUTO: "Auto",
+	INNERTEXT: 'InnerText',
+	VALUE: 'Value',
+	CSSWIDTH: 'CSSWidth',
+	OTHER: 'Other',
+	AUTO: 'Auto',
 });
 
 const UIBindingType = Object.freeze({
-	TIMEHHMMSS: "Time HH:MM:SS",
-	TIMEMMSS: "Time MM:SS",
-	TIMESS: "Time Seconds",
-	STRING: "String",
-	RANGEDINT: "Ranged Int",
-	BOOLEAN: "Boolean",
-	SELECT: "Select",
-	BUTTON: "Button",
-	STATUSBAR: "StatusBar",
-	SIMPLETEXT: "SimpleText",
+	TIMEHHMMSS: 'Time HH:MM:SS',
+	TIMEMMSS: 'Time MM:SS',
+	TIMESS: 'Time Seconds',
+	STRING: 'String',
+	RANGEDINT: 'Ranged Int',
+	BOOLEAN: 'Boolean',
+	SELECT: 'Select',
+	BUTTON: 'Button',
+	STATUSBAR: 'StatusBar',
+	SIMPLETEXT: 'SimpleText',
 });
 
 const UIBindingTypeValueSource = Object.freeze({
@@ -210,58 +219,58 @@ const UIBindingTypeValueSource = Object.freeze({
 
 const UIBindingTypeTemplate = Object.freeze({
 	TIMEHHMMSS: () => `
-		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.value[0]}" />h
+		<label id='${params.containerID}' class='line-item'>
+			${params.displayName} <input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[0]}' />h
 			&nbsp;:&nbsp;
-			<input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.value[1]}" />m
+			<input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[1]}' />m
 			&nbsp;:&nbsp;
-			<input type="number" id="${params.selfID}_secs" min="0" max="59" value="${params.value[2]}" />s
+			<input type='number' id='${params.selfID}_secs' min='0' max='59' value='${params.value[2]}' />s
 		</label>
 		`,
 	TIMEMMSS: (params) =>
 		`
-		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <input type="number" id="${params.selfID}_mins" min="0" max="59" value="${params.value[0]}" />m
+		<label id='${params.containerID}' class='line-item'>
+			${params.displayName} <input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[0]}' />m
 			&nbsp;:&nbsp;
-			<input type="number" id="${params.selfID}_secs" min="0" max="59" value="${params.value[1]}" />s
+			<input type='number' id='${params.selfID}_secs' min='0' max='59' value='${params.value[1]}' />s
 		</label>
 		`,
 	TIMESS: (params) =>
 		`
-		<label id="${params.containerID}" class="line-item">
-			<input type="number" id="${params.selfID}" min="0" max="59" value="${params.value}" />
-			${params.displayName} <input type="number" id="${params.selfID}_secs" min="0" max="59" value="0" />s
+		<label id='${params.containerID}' class='line-item'>
+			<input type='number' id='${params.selfID}' min='0' max='59' value='${params.value}' />
+			${params.displayName} <input type='number' id='${params.selfID}_secs' min='0' max='59' value='0' />s
 		</label>
 		`,
 	STRING: (params) =>
 		`
-		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <input type="text" id="${params.selfID}" value="${params.value}" />
+		<label id='${params.containerID}' class='line-item'>
+			${params.displayName} <input type='text' id='${params.selfID}' value='${params.value}' />
 		</label>
 		`,
 	RANGEDINT: (params) =>
 		`
-		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <input type="number" id="${params.selfID}" min=${params.min} max=${params.max} value="${params.value}" />
+		<label id='${params.containerID}' class='line-item'>
+			${params.displayName} <input type='number' id='${params.selfID}' min=${params.min} max=${params.max} value='${params.value}' />
 		</label>
 		`,
 	BOOLEAN: (params) =>
 		`
-		<label id="${params.containerID}" class="line-item wb wb-switch">
-			${params.displayName} <input type="checkbox" id="${params.selfID}" value="${params.value}" /><span class="wb"></span>
+		<label id='${params.containerID}' class='line-item wb wb-switch'>
+			${params.displayName} <input type='checkbox' id='${params.selfID}' value='${params.value}' /><span class='wb'></span>
 		</label>
 		`,
 	SELECT: (params) =>
 		`
-		<label id="${params.containerID}" class="line-item">
-			${params.displayName} <select type="checkbox" id="${params.selfID}">
-			${params.options.map(option => `<option value="${option}">${option}</option>`).join('')}
+		<label id='${params.containerID}' class='line-item'>
+			${params.displayName} <select type='checkbox' id='${params.selfID}'>
+			${params.options.map(option => `<option value='${option}'>${option}</option>`).join('')}
 			</select>
 		</label>
 		`,
 	BUTTON: (params) =>
 		`
-		<button id="${params.selfID}">${params.value}</button>
+		<button id='${params.selfID}'>${params.value}</button>
 		`,
 	STATUSBAR: (params) =>
 		`
@@ -273,68 +282,68 @@ const UIBindingTypeTemplate = Object.freeze({
 });
 
 const GameComponentType = Object.freeze({
-	OBJECTIVESTATUSBAR: "Objective Status Bar",
-	SCOREBOARD: "Scoreboard",
-	SCOREBOARDTEAMSECTION: "Scoreboard Team Section",
-	ACTION: "Action",
+	OBJECTIVESTATUSBAR: 'Objective Status Bar',
+	SCOREBOARD: 'Scoreboard',
+	SCOREBOARDTEAMSECTION: 'Scoreboard Team Section',
+	ACTION: 'Action',
 });
 
 const GameComponentTypeTemplate = Object.freeze({
 	OBJECTIVESTATUSBAR: (params) => `
-		<div id="${params.containerID}" class="prog-meter">
-			<div id="" class="prog-bar" style="width: ${params.progBarPercentage}%"></div>
-			<div id="" class="status">${params.newValue}</div>
+		<div id='${params.containerID}' class='prog-meter'>
+			<div id='' class='prog-bar' style='width: ${params.progBarPercentage}%'></div>
+			<div id='' class='status'>${params.newValue}</div>
 		</div>
 	`,
 	SCOREBOARD: (params) => `
-		<div id="${params.containerID}" class="scoreboard">
-			<div id="${params.selfID}" class="game_timer"></div>
+		<div id='${params.containerID}' class='scoreboard'>
+			<div id='${params.selfID}' class='game_timer'></div>
 		</div>
 	`,
 	SCOREBOARDTEAMSECTION: (params) => `
-		<div id="${params.containerID}" class="scoreboard-section ${params.team}">
-			<span class="team">${params.team}</span>
-			<span class="score">${params.score}</span>
+		<div id='${params.containerID}' class='scoreboard-section ${params.team}'>
+			<span class='team'>${params.team}</span>
+			<span class='score'>${params.score}</span>
 		</div>
 	`,
 	ACTION: (params) => `
-		<button id="${params.containerID}" class="large ${params.team}">${params.newValue}</button>
+		<button id='${params.containerID}' class='large ${params.team}'>${params.newValue}</button>
 	`,
 });
 
 const AppPage = Object.freeze({
-	LOAD: "load",
-	CONFIG: "config",
-	GAME: "game",
+	LOAD: 'load',
+	CONFIG: 'config',
+	GAME: 'game',
 });
 
 const TriggerType = Object.freeze({
-	START: "OnStart",
-	UPDATECOARSE: "OnUpdateCoarse", // every second
-	UPDATEFINE: "OnUpdateFine", // every frame
-	BEGINACTION: "OnBeginAction",
-	ENDACTIONSUCCESS: "OnEndActionSuccess",
-	ENDACTIONFAILURE: "OnEndActionFailure",
-	//END: "OnEnd",
+	START: 'OnStart',
+	UPDATECOARSE: 'OnUpdateCoarse', // every second
+	UPDATEFINE: 'OnUpdateFine', // every frame
+	BEGINACTION: 'OnBeginAction',
+	ENDACTIONSUCCESS: 'OnEndActionSuccess',
+	ENDACTIONFAILURE: 'OnEndActionFailure',
+	//END: 'OnEnd',
 });
 
 const ActionEffect = Object.freeze({
-	INCREMENTSCORE: "IncrementScore",
-	DECREMENTSCORE: "DecrementScore",
-	ENDTIMER: "EndTimer",
-	SPEEDUPTIMER: "SpeedUpTimer",
-	CUSTOM: "Custom",
+	INCREMENTSCORE: 'IncrementScore',
+	DECREMENTSCORE: 'DecrementScore',
+	ENDTIMER: 'EndTimer',
+	SPEEDUPTIMER: 'SpeedUpTimer',
+	CUSTOM: 'Custom',
 });
 
 const ActionInstancing = Object.freeze({
-	UNIVERSAL: "Universal",
-	BYTEAM: "ByTeam"
+	UNIVERSAL: 'Universal',
+	BYTEAM: 'ByTeam'
 });
 
 const TimerState = Object.freeze({
-	STOPPED: "Stopped",
-	RUNNING: "Running",
-	PAUSED: "Paused",
+	STOPPED: 'Stopped',
+	RUNNING: 'Running',
+	PAUSED: 'Paused',
 });
 
 const TickInterval = Object.freeze({
@@ -363,11 +372,11 @@ const ValidationFunction = Object.freeze({
 });
 
 const DefaultPresets = [
-	{},
+	
 ];
 
 const PresetBtnTemplate = (params) => `
-<button id="${params.selfID}">${params.displayName}</button>
+<button id='${params.selfID}'>${params.displayName}</button>
 `;
 
 SetPage = (page) => {
@@ -459,7 +468,7 @@ class gtTickable {
 		this.lastUpdateTime = performance.now();
 	}
 	update(deltaTime) {
-		console.log("Update: " + deltaTime);
+		console.log('Update: ' + deltaTime);
 	}
 	end() {
 		this.setTickEnabled(false);
@@ -517,10 +526,10 @@ class gtTimer extends gtTickable {
 /* class gtUIBindingOld {
 	constructor(
 		owner,
-		initValue = "0",
+		initValue = '0',
 		bindingType = UIValueSyncType.VALUE,
 		// The default template now takes (newValue, selfID) as arguments.
-		template = (params) => `<div id="${params.selfID}">${params.displayName} <input type="text" id="${params.selfID}+_input" value="${params.newValue}" /></div>`,
+		template = (params) => `<div id='${params.selfID}'>${params.displayName} <input type='text' id='${params.selfID}+_input' value='${params.newValue}' /></div>`,
 		validate = (newValue, oldValue) => newValue,
 		templateParams,
 		buttonClickHold = -1,
@@ -531,7 +540,7 @@ class gtTimer extends gtTickable {
 		this.bindingType = bindingType;
 		this.template = template;
 		this.validate = validate;
-		this.templateParams = templateParams || {newValue: this.initValue, hostID: "ins-target", selfID: "bind-elem", displayName: "Field"};
+		this.templateParams = templateParams || {newValue: this.initValue, hostID: 'ins-target', selfID: 'bind-elem', displayName: 'Field'};
 		this.buttonOnClick = buttonOnClick;
 		//this.displayName = displayName;
 
@@ -542,13 +551,13 @@ class gtTimer extends gtTickable {
 		this.listener = () => { this.tryUpdate(); };
 		this.hostElem = $(`#${this.templateParams.hostID}`);
 		if (this.hostElem) {
-			this.hostElem.insertAdjacentHTML("beforeend", this.template(this.templateParams));
+			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
 			this.thisElem = $(`#${this.templateParams.selfID}`);
 			if (this.bindingType === UIValueSyncType.VALUE && this.thisElem) {
-				this.thisElem.addEventListener("change", this.listener);
+				this.thisElem.addEventListener('change', this.listener);
 			}
 			if (buttonClickHold === 0)
-				this.thisElem.addEventListener("click", this.buttonOnClick);
+				this.thisElem.addEventListener('click', this.buttonOnClick);
 		}
 	}
 	setValue(newValue) {
@@ -594,14 +603,14 @@ class gtTimer extends gtTickable {
 	showHide(isShowing) {
 		if (!this.thisElem) return;
 		if (isShowing) {
-			this.thisElem.classList.add("hide");
+			this.thisElem.classList.add('hide');
 		} else {
-			this.thisElem.classList.remove("hide");
+			this.thisElem.classList.remove('hide');
 		}
 	}
 	release() {
 		if (this.thisElem) {
-			this.thisElem.removeEventListener("change", this.listener);
+			this.thisElem.removeEventListener('change', this.listener);
 			this.thisElem.remove();
 		}
 		super.release();
@@ -652,12 +661,12 @@ class gtTimer extends gtTickable {
 	constructor(
 		isCountingDown = true,
 		duration = 300000, // 300000ms = 5 mins
-		name = "timer",
+		name = 'timer',
 		isActive = false,
 		tickResolution = TickInterval.EVERYSECOND, // in milliseconds
-		onStart = () => { console.log("onStart"); },
-		onTick = (deltaTime) => { console.log("onTick" + deltaTime); },
-		onEnd = () => { console.log("onEnd"); }
+		onStart = () => { console.log('onStart'); },
+		onTick = (deltaTime) => { console.log('onTick' + deltaTime); },
+		onEnd = () => { console.log('onEnd'); }
 	) {
 		this.isCountingDown = isCountingDown;
 		this.name = name;
@@ -678,7 +687,7 @@ class gtTimer extends gtTickable {
 		return this.isCountingDown ? this.duration - elapsed : elapsed;
 	}
 	tick() {
-		console.log("tick");
+		console.log('tick');
 		// If the timer is not active, do nothing.
 		if (!this.isActive) return;
 		
@@ -739,7 +748,7 @@ class gtTimer extends gtTickable {
 
 /*class gtRunTimer {
 	constructor(
-		name = "timer",
+		name = 'timer',
 		duration = 300000,
 		isCountingDown = true,
 		isActive = false,
@@ -835,9 +844,9 @@ finish this shit: bottom-up, or top-down, don't give a fuck
 	constructor(
 		owner,
 		subObjects = new Map([
-			["GameState", new gtGameState()],
-			["TeamState", new gtTeamState()],
-			["ObjectiveState", new gtObjectiveState()],
+			['GameState', new gtGameState()],
+			['TeamState', new gtTeamState()],
+			['ObjectiveState', new gtObjectiveState()],
 		]),
 	) {
 		super(owner, subObjects);
@@ -887,7 +896,7 @@ class gtGameModule extends gtBaseObject {
 	constructor(
 		owner,
 		subObjects = new Map(),
-		displayName = "Action",
+		displayName = 'Action',
 		allowedTeams = [Team.ANY],
 		trigger = TriggerType.START,
 		actionEffect = ActionEffect.INCREMENTSCORE,
@@ -901,7 +910,7 @@ class gtGameModule extends gtBaseObject {
 		this.customEvent = customEvent;
 	}
 	getGameHTML() {
-		return "<p>gtAction</p>";
+		return '<p>gtAction</p>';
 	}
 };
 
@@ -909,8 +918,8 @@ class gtTimerSpec extends gtBaseObject {
 	constructor(
 		owner,
 		subObjects = new Map(),
-		displayName = "Game Timer",
-		duration = "600000",
+		displayName = 'Game Timer',
+		duration = '600000',
 		trigger = TriggerType.START,
 		useFineUpdate = false,
 		isCountingDown = true,
@@ -932,9 +941,9 @@ class gtGameComponent extends gtBaseObject {
 	constructor(
 		owner,
 		subObjects = new Map(),
-		displayName = "Game Component",
-		configProps = new Map(),// new Map(["", new gtEntry()]),
-		values = new Map(),// new Map(["", null]),
+		displayName = 'Game Component',
+		configProps = new Map(),// new Map(['', new gtEntry()]),
+		values = new Map(),// new Map(['', null]),
 		actions = new Map(),
 		timers = new Map(),
 	) {
@@ -958,21 +967,21 @@ class gcUniversal extends gtGameComponent {
 	constructor(
 		owner,
 		subObjects = new Map(),
-		displayName = "Universal Game Options",
+		displayName = 'Universal Game Options',
 		configProps = new Map([
-			["gameName", new gtConfigProp(this, new Map(), "Game Name", EntryType.STRING, true, "New Game", null, null, null)],
-			["gameType", new gtConfigProp(this, new Map(), "Game Type", EntryType.SELECT, true, ObjectiveType.NONE, null, null, null)],
-			["countdown", new gtConfigProp(this, new Map(), "Countdown", EntryType.TIMEMMSS, false, 5000, 0, -1, null)],
-			["timeLimit", new gtConfigProp(this, new Map(), "Time Limit", EntryType.TIMEHHMMSS, false, 600000, 0, -1, null)],
-			["scoreLimit", new gtConfigProp(this, new Map(), "Score Limit", EntryType.RANGEDINT, false, 10, 0, -1, null)],
-			["teams", new gtConfigProp(this, new Map(), "Teams", EntryType.Team, true, [Team.RED, Team.BLUE], null, null, null)]
+			['gameName', new gtConfigProp(this, new Map(), 'Game Name', EntryType.STRING, true, 'New Game', null, null, null)],
+			['gameType', new gtConfigProp(this, new Map(), 'Game Type', EntryType.SELECT, true, ObjectiveType.NONE, null, null, null)],
+			['countdown', new gtConfigProp(this, new Map(), 'Countdown', EntryType.TIMEMMSS, false, 5000, 0, -1, null)],
+			['timeLimit', new gtConfigProp(this, new Map(), 'Time Limit', EntryType.TIMEHHMMSS, false, 600000, 0, -1, null)],
+			['scoreLimit', new gtConfigProp(this, new Map(), 'Score Limit', EntryType.RANGEDINT, false, 10, 0, -1, null)],
+			['teams', new gtConfigProp(this, new Map(), 'Teams', EntryType.Team, true, [Team.RED, Team.BLUE], null, null, null)]
 		]),
 		values,
 		actions = new Map([
-			// ["Action", new gtAction()]
+			// ['Action', new gtAction()]
 		]),
 		timers = new Map([
-			["Game Timer", new gtTimerSpec(600000, TriggerType.START, false, true)]
+			['Game Timer', new gtTimerSpec(600000, TriggerType.START, false, true)]
 		]),
 	) {
 		super(owner, subObjects, displayName, configProps, values, actions, timers);
@@ -986,11 +995,11 @@ class gcTDM extends gtGameComponent {
 	constructor(
 		owner,
 		subObjects = new Map(),
-		displayName = "Team Deathmatch",
+		displayName = 'Team Deathmatch',
 		configProps = new Map(),
 		values,
 		actions = new Map([
-			["respawn", new gtAction("Respawn", [Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log("Respawn"); })],
+			['respawn', new gtAction('Respawn', [Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log('Respawn'); })],
 		]),
 		timers = new Map(),
 	) {
@@ -1002,22 +1011,22 @@ class gcHillPost extends gtGameComponent {
 	constructor(
 		owner,
 		subObjects = new Map(),
-		displayName = "King of the Hill / Outpost",
+		displayName = 'King of the Hill / Outpost',
 		configProps = new Map([
-			["capTimeLimit", new gtConfigProp(this, new Map(), "Captured Time Limit", EntryType.TIMEMMSS, 600000, 0, -1, null)],
-			["timeToCap", new gtConfigProp(this, new Map(), "Time to Capture", EntryType.TIMESS, 5000, 0, -1, null)],
-			["usableByTeams", new gtConfigProp(this, new Map(), "Usable by Teams", [Team.ANY], null, null, null)],
-			["startingTeam", new gtConfigProp(this, new Map(), "Starting Team", Team.NONE, null, null, null)],
-			["canOnlyCapOnce", new gtConfigProp(this, new Map(), "Can Only Capture Once", false, null, null, null)],
-			["neutralizeBeforeCap", new gtConfigProp(this, new Map(), "Neutralize Before Capture", true, null, null, null)],
-			["rewardOnCap", new gtConfigProp(this, new Map(), "Reward on Capture", 10, null, null, null)],
-			["rewardOnOwnershipPerSecond", new gtConfigProp(this, new Map(), "Reward for Ownership Per Second", 1, null, null, null)],
-			["enableSpawnCounting", new gtConfigProp(this, new Map(), "Enable Spawn Counting", true, null, null, null)],
-			["spawnCost", new gtConfigProp(this, new Map(), "Cost to Spawn", 1, null, null, null)]
+			['capTimeLimit', new gtConfigProp(this, new Map(), 'Captured Time Limit', EntryType.TIMEMMSS, 600000, 0, -1, null)],
+			['timeToCap', new gtConfigProp(this, new Map(), 'Time to Capture', EntryType.TIMESS, 5000, 0, -1, null)],
+			['usableByTeams', new gtConfigProp(this, new Map(), 'Usable by Teams', [Team.ANY], null, null, null)],
+			['startingTeam', new gtConfigProp(this, new Map(), 'Starting Team', Team.NONE, null, null, null)],
+			['canOnlyCapOnce', new gtConfigProp(this, new Map(), 'Can Only Capture Once', false, null, null, null)],
+			['neutralizeBeforeCap', new gtConfigProp(this, new Map(), 'Neutralize Before Capture', true, null, null, null)],
+			['rewardOnCap', new gtConfigProp(this, new Map(), 'Reward on Capture', 10, null, null, null)],
+			['rewardOnOwnershipPerSecond', new gtConfigProp(this, new Map(), 'Reward for Ownership Per Second', 1, null, null, null)],
+			['enableSpawnCounting', new gtConfigProp(this, new Map(), 'Enable Spawn Counting', true, null, null, null)],
+			['spawnCost', new gtConfigProp(this, new Map(), 'Cost to Spawn', 1, null, null, null)]
 		]),
 		values,
 		actions = new Map([
-			["capHill", new gtAction("Capture Hill", [Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log("Respawn"); })],
+			['capHill', new gtAction('Capture Hill', [Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log('Respawn'); })],
 		]),
 		timers = new Map(),
 	) {
@@ -1030,14 +1039,14 @@ class gcHillPost extends gtGameComponent {
 // 05 statics
 
 /* class confirmAction {
-	constructor(divID = "confirm_dialog") {
+	constructor(divID = 'confirm_dialog') {
 		this.btnElem = $(`#${divID}`);
 	}
 	template = () => `
-		<div id="confirm_dialog">
+		<div id='confirm_dialog'>
 			<p>Are You Sure? Hold to confirm.</p>
-			<button class="confirm-btn"><i class="fa fa-close"></i></button>
-			<button class="cancel-btn"><i class="fa fa-check"></i></button>
+			<button class='confirm-btn'><i class='fa fa-close'></i></button>
+			<button class='cancel-btn'><i class='fa fa-check'></i></button>
 		</div>
 	`;
 	currentCaller;
@@ -1079,7 +1088,7 @@ class gtGameStatics {
 	constructor(
 		owner,
 		subObjects = new Map([
-			["gameContainer", new gtGameContainer()]
+			['gameContainer', new gtGameContainer()]
 		]),
 	) {
 		super(owner, subObjects);
@@ -1095,17 +1104,17 @@ class gtUIBinding {
 		UISyncMode = UISyncMode.TOUI,
 		valueSource = UIValueSource.INNERTEXT,
 		templateParams = {
-			containerID: "",
-			selfID: "",
-			displayName: "",
-			value: "", // or array for time fields.
-			min: "",
-			max: "",
-			options: [""],
+			containerID: '',
+			selfID: '',
+			displayName: '',
+			value: '', // or array for time fields.
+			min: '',
+			max: '',
+			options: [''],
 		},
-		template = (params) => `<div id="${params.containerID}">${params.displayName} <input type="text" id="${params.selfID}+_input" value="${params.value}" /></div>`,
+		template = (params) => `<div id='${params.containerID}'>${params.displayName} <input type='text' id='${params.selfID}+_input' value='${params.value}' /></div>`,
 		validate = (newValue, oldValue) => newValue,
-		hostID = "ins-target",
+		hostID = 'ins-target',
 		buttonClickHold = true,
 		buttonOnClick = () => {},
 		updateTarget,
@@ -1127,12 +1136,12 @@ class gtUIBinding {
 		this.changeListener = () => { this.tryUpdate() }
 		this.hostElem = $(`#${this.hostID}`);
 		if (this.hostElem) {
-			this.hostElem.insertAdjacentHTML("beforeend", this.template(this.templateParams));
+			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
 			this.thisElem = $(`#${this.templateParams.selfID}`);
 			if (this.valueSource === UIValueSource.VALUE && this.thisElem) {
-				this.thisElem.addEventListener("change", this.changeListener);
+				this.thisElem.addEventListener('change', this.changeListener);
 			}
-			if (!buttonClickHold) this.thisElem.addEventListener("click", this.buttonOnClick);
+			if (!buttonClickHold) this.thisElem.addEventListener('click', this.buttonOnClick);
 		}
 	}
 	setValue(newValue) {
@@ -1167,28 +1176,26 @@ class gtUIBinding {
 		}
 	}
 	tryUpdate() {
-		//const newValue = this.validate(this.getValue(), this.lastValue);
-		const newValue = this.getValue();
-		console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue}`);
+		const newValue = this.validate(this.getValue(), this.lastValue);
+		console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue} :: obj: `+this.owner);
 		if (newValue === this.lastValue) return;
 		this.setValue(newValue);
 		if (this.owner && typeof this.owner.onUpdateValue === 'function') {
 			this.owner.onUpdateValue(this, newValue);
 		}
-		if (this.owner) if (getNestedValue(this.owner, this.updateTarget)) setNestedValue(this.owner, this.updateTarget, newValue);
 	}
 	showHide(isShowing) {
 		if (!this.thisElem) return;
 		if (isShowing) {
-			this.thisElem.classList.add("hide");
+			this.thisElem.classList.add('hide');
 		} else {
-			this.thisElem.classList.remove("hide");
+			this.thisElem.classList.remove('hide');
 		}
 	}
 	release() {
 		if (this.thisElem) {
-			this.thisElem.removeEventListener("change", this.listener);
-			this.thisElem.removeEventListener("click", this.listener);
+			this.thisElem.removeEventListener('change', this.listener);
+			this.thisElem.removeEventListener('click', this.listener);
 			this.thisElem.remove();
 		}
 		super.release();
@@ -1200,34 +1207,38 @@ class gtConfigManager {
 		this.owner = owner;
 		SetPage(AppPage.LOAD);
 		this.loadPresets();
-		elemByID("btn_new_preset").addEventListener("click", () => this.newPreset());
-		elemByID("btn_paste_preset").addEventListener("click", () => this.pastePreset());
-		elemByID("btn_edit_preset").addEventListener("click", () => this.editPreset());
-		elemByID("btn_play").addEventListener("click", () => this.goToPlay());
-		elemByID("btn_back_from_config").addEventListener("click", () => this.backToLoad());
-		elemByID("btn_back_from_game").addEventListener("click", () => this.backToLoad());
-		elemByID("btn_copy_preset").addEventListener("click", () => this.copyPreset());
-		elemByID("btn_del_preset").addEventListener("click", () => this.deletePreset());
-		elemByID("btn_save_preset").addEventListener("click", () => this.savePreset());
+		elemByID('btn_new_preset').addEventListener('click', () => this.newPreset());
+		elemByID('btn_paste_preset').addEventListener('click', () => this.pastePreset());
+		elemByID('btn_edit_preset').addEventListener('click', () => this.editPreset());
+		elemByID('btn_play').addEventListener('click', () => this.goToPlay());
+		elemByID('btn_back_from_config').addEventListener('click', () => this.backToLoad());
+		elemByID('btn_back_from_game').addEventListener('click', () => this.backToLoad());
+		elemByID('btn_copy_preset').addEventListener('click', () => this.copyPreset());
+		elemByID('btn_del_preset').addEventListener('click', () => this.deletePreset());
+		elemByID('btn_save_preset').addEventListener('click', () => this.savePreset());
+		elemByID('btn_dev_rmall').addEventListener('click', () => this.devRMall());
+
 	}
 	presets = [];
 	currentPresetIndex = -1;
-	currentPreset = {};
 	loadPresets() {
-		this.presets = localStorage.getItem("gtPresets");
+		this.presets = JSON.parse(localStorage.getItem('gtPresets'));
 		if (!this.presets) this.presets = DefaultPresets;
 		// init button templates
-
+		console.log(this.presets);
+		for (let i = 0; i < this.presets.length; i++) {
+			console.log(i+": "+this.presets[i]);
+		}
 	}
 	newPreset() {
-		console.log("new preset" + this.presets.length);
+		console.log('new preset @ ' + this.presets.length);
 		this.currentPresetIndex = this.presets.length;
-		//this.presets.push();
+		//this.presets.push(undefined);
 
 		SetPage(AppPage.CONFIG);
 	}
 	pastePreset() {
-		console.log("paste preset");
+		console.log('paste preset');
 	}
 	editPreset() {
 
@@ -1237,24 +1248,26 @@ class gtConfigManager {
 	}
 	backToLoad() {
 		this.currentPresetIndex = -1;
-		this.currentPreset = {};
 		SetPage(AppPage.LOAD);
 	}
 	copyPreset() {
-		console.log("copy preset");
+		console.log('copy preset');
 	}
 	savePreset() {
-		let index = this.currentPresetIndex;
-		let preset = this.currentPreset;
-		if (index in this.presets) this.presets[index] = preset;
-		else this.presets.add(preset);
-		localStorage.setItem("gtPresets", this.presets);
+		let config = this.owner.gameManager.getCompleteConfig();
+		//this.presets[this.currentPresetIndex] = config;
+		if (this.currentPresetIndex in this.presets) this.presets[this.currentPresetIndex] = config;
+		else this.presets.push(config);
+		console.log(this.presets[this.currentPresetIndex]);
+		localStorage.setItem('gtPresets', JSON.stringify(this.presets));
+		console.log(this.presets);
 	}
 	deletePreset() {
 		let index = this.currentPresetIndex;
 		this.presets.splice(index, 1);
-		localStorage.setItem("gtPresets", this.presets);
+		localStorage.setItem('gtPresets', JSON.stringify(this.presets));
 	}
+	devRMall() { localStorage.clear(); }
 }
 
 class gtGameManager {
@@ -1262,7 +1275,7 @@ class gtGameManager {
 		this.owner = owner;
 	}
 	universal = new gmUniversal();
-	gametypeSpecific;// = new gtModule();
+	gametypeSpecific = new gtModule();
 	/* configUI = { // UI bindings corresponding to form. probably move this to gtConfigManager. should map perfectly to config object which holds the actual values. uses ConfigProp
 		universal: { // map these directly to classes?
 			// new gtConfigProp() 1, new gtConfigProp() 2, etc.
@@ -1295,6 +1308,7 @@ class gtGameManager {
 
 		}
 	} */
+	getCompleteConfig = () => { return { universal: extractObj(this.universal.configUI), gametypeSpecific: extractObj(this.gametypeSpecific.configUI) } };
 }
 
 class gtModule {
@@ -1302,66 +1316,56 @@ class gtModule {
 		this.owner = owner;
 	}
 	// objects
-	configUI;
-	config;
-	gameUI;
+	configUI = {};
+	gameUI = {};
 	gameState;
-	configUITarget = "";
-	gameUITarget = "";
+	
 }
 
 class gmUniversal extends gtModule {
 	constructor(owner) {
 		super(owner);
 	}
-	config = { // must correspond to configUI
-		gameName: "New Game",
-		gameType: ObjectiveType.NONE,
-		countdown: 5000,
-		timeLimit: 600000,
-		scoreLimit: 10,
-		teams: [Team.RED, Team.BLUE],
-	};
 	configUI = {
 		//test: new gtUIBindingOld(this, );
-		/* gameName: new gtConfigProp(this, "Game Name", EntryType.STRING, "New Game", null, null, null),
-		gameType: new gtConfigProp(this, "Game Type", EntryType.SELECT, ObjectiveType.NONE, null, null, null),
-		countdown: new gtConfigProp(this, "Countdown", EntryType.TIMEMMSS, 5000, 0, -1, null),
-		timeLimit: new gtConfigProp(this, "Time Limit", EntryType.TIMEHHMMSS, 600000, 0, -1, null),
-		scoreLimit: new gtConfigProp(this, "Score Limit", EntryType.RANGEDINT, 10, 0, -1, null),
-		teams: new gtConfigProp(this, "Teams", EntryType.Team, [Team.RED, Team.BLUE], null, null, null), */
+		/* gameName: new gtConfigProp(this, 'Game Name', EntryType.STRING, 'New Game', null, null, null),
+		gameType: new gtConfigProp(this, 'Game Type', EntryType.SELECT, ObjectiveType.NONE, null, null, null),
+		countdown: new gtConfigProp(this, 'Countdown', EntryType.TIMEMMSS, 5000, 0, -1, null),
+		timeLimit: new gtConfigProp(this, 'Time Limit', EntryType.TIMEHHMMSS, 600000, 0, -1, null),
+		scoreLimit: new gtConfigProp(this, 'Score Limit', EntryType.RANGEDINT, 10, 0, -1, null),
+		teams: new gtConfigProp(this, 'Teams', EntryType.Team, [Team.RED, Team.BLUE], null, null, null), */
 		gameName: new gtUIBinding(
 			this,
 			UISyncMode.TODATA,
 			UIValueSource.VALUE,
 			{
-				selfID: "game_name",
-				displayName: "Game Name",
-				value: "New Game",
+				selfID: 'game_name',
+				displayName: 'Game Name',
+				value: 'New Game',
 			},
 			UIBindingTypeTemplate.STRING,
 			ValidationFunction.STRING,
-			"setup_controls",
+			'setup_controls',
 			false,
 			() => {},
-			["config","gameName"],
+			['config','gameName'],
 		),
 		gameType: new gtUIBinding(
 			this,
 			UISyncMode.TODATA,
 			UIValueSource.VALUE,
 			{
-				selfID: "game_type",
-				displayName: "Game Type",
+				selfID: 'game_type',
+				displayName: 'Game Type',
 				value: ObjectiveType.NONE,
 				options: getValuesAsArray(ObjectiveType),
 			},
 			UIBindingTypeTemplate.SELECT,
 			ValidationFunction.NONE,
-			"setup_controls",
+			'setup_controls',
 			false,
 			() => {},
-			["config","gameType"],
+			['config','gameType'],
 		),
 		countdown: 5000,
 		timeLimit: 600000,
@@ -1384,9 +1388,6 @@ class gmTDM extends gtModule {
 	configUI = {
 
 	};
-	config = { // must correspond to configUI
-
-	};
 	gameUI = {
 
 	};
@@ -1400,9 +1401,6 @@ class gmKOTH extends gtModule {
 		super(owner);
 	}
 	configUI = {
-
-	};
-	config = { // must correspond to configUI
 
 	};
 	gameUI = {
@@ -1420,9 +1418,6 @@ class gmDisarm extends gtModule {
 	configUI = {
 
 	};
-	config = { // must correspond to configUI
-
-	};
 	gameUI = {
 
 	};
@@ -1438,9 +1433,6 @@ class gm3T extends gtModule {
 	configUI = {
 
 	};
-	config = { // must correspond to configUI
-
-	};
 	gameUI = {
 
 	};
@@ -1454,9 +1446,6 @@ class gmTemplate extends gtModule {
 		super(owner);
 	}
 	configUI = {
-
-	};
-	config = { // must correspond to configUI
 
 	};
 	gameUI = {
@@ -1492,7 +1481,7 @@ let app = new gtApp();
 
 let app = {
 	load: {
-		setPage: () => $("#load").classList.add();
+		setPage: () => $('#load').classList.add();
 	}
 	config: {
 
@@ -1502,7 +1491,7 @@ let app = {
 	}
 } */
 
-document.addEventListener("DOMContentLoaded", app.init());
+document.addEventListener('DOMContentLoaded', app.init());
 
 //
 
