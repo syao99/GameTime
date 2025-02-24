@@ -130,16 +130,27 @@ getValuesAsArray = (obj) => {
 	});
 	return arr;
 }
-extractObj = (sourceObj) => {
+extractObj = (source) => {
 	let newObj = {};
-	Object.keys(sourceObj).forEach(key => {
-		const currentObj = sourceObj[key];
+	Object.keys(source).forEach(key => {
+		const currentObj = source[key];
 		if (currentObj && typeof currentObj.getValue === 'function') {
 			newObj[key] = currentObj.getValue();
 		}
 	});
 	return newObj;
 }
+setObjData = (source, destination) => {
+	Object.keys(source).forEach(key => {
+		console.log(source);
+		if (typeof destination[key].setValue === 'function')
+		destination[key].setValue(source[key]);
+	});
+}
+getKeyByValue = (object, value) => {
+	return Object.keys(object).find(key => object[key] === value);
+}
+
 
 // 01 enums & globals
 
@@ -157,17 +168,17 @@ const Team = Object.freeze({
 const ObjectiveType = Object.freeze({
 	NONE: 'None, Timer Only',
 	TDM: 'Team Deathmatch',
-	HILLPOST: 'Hill \/ Outpost',
+	HILLPOST: 'Hill / Outpost',
 	DISARM: 'Disarm',
 	TTT: 'Trouble in Traitor Town',
 });
 
 const ObjectiveTypeClass = Object.freeze({
-	NONE: () => {},
-	TDM: () => new gmTDM(),
-	HILLPOST: () => new gmKOTH(),
-	DISARM: () => new gmDisarm(),
-	TTT: () => new gm3T(),
+	NONE: (owner) => new gtModule(owner),
+	TDM: (owner) => new gmTDM(owner),
+	HILLPOST: (owner) => new gmKOTH(owner),
+	DISARM: (owner) => new gmDisarm(owner),
+	TTT: (owner) => new gm3T(owner),
 });
 
 const TimeUnit = Object.freeze({
@@ -1117,7 +1128,8 @@ class gtUIBinding {
 		hostID = 'ins-target',
 		buttonClickHold = true,
 		buttonOnClick = () => {},
-		updateTarget,
+		onValueChange = () => {},
+		//updateTarget,
 	) {
 		this.owner = owner;
 		this.UISyncMode = UISyncMode;
@@ -1128,7 +1140,8 @@ class gtUIBinding {
 		this.hostID = hostID;
 		this.buttonClickHold = buttonClickHold;
 		this.buttonOnClick = buttonOnClick;
-		this.updateTarget = updateTarget;
+		this.onValueChange = onValueChange;
+		//this.updateTarget = updateTarget;
 
 		this.hostElem;
 		this.thisElem;
@@ -1160,6 +1173,8 @@ class gtUIBinding {
 		default:
 		break;
 		}
+		if (this.owner) if (typeof this.owner.onUpdateValue === 'function') this.owner.onUpdateValue(this, newValue);
+		if (typeof this.onValueChange === 'function') this.onValueChange();
 	}
 	getValue() {
 		if (!this.thisElem) return null;
@@ -1177,12 +1192,9 @@ class gtUIBinding {
 	}
 	tryUpdate() {
 		const newValue = this.validate(this.getValue(), this.lastValue);
-		console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue} :: obj: `+this.owner);
+		//console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue} :: obj: `+this.owner);
 		if (newValue === this.lastValue) return;
 		this.setValue(newValue);
-		if (this.owner && typeof this.owner.onUpdateValue === 'function') {
-			this.owner.onUpdateValue(this, newValue);
-		}
 	}
 	showHide(isShowing) {
 		if (!this.thisElem) return;
@@ -1198,7 +1210,7 @@ class gtUIBinding {
 			this.thisElem.removeEventListener('click', this.listener);
 			this.thisElem.remove();
 		}
-		super.release();
+		//super.release();
 	}
 }
 
@@ -1217,18 +1229,48 @@ class gtConfigManager {
 		elemByID('btn_del_preset').addEventListener('click', () => this.deletePreset());
 		elemByID('btn_save_preset').addEventListener('click', () => this.savePreset());
 		elemByID('btn_dev_rmall').addEventListener('click', () => this.devRMall());
-
 	}
 	presets = [];
 	currentPresetIndex = -1;
+	reset() {
+		this.presets = [];
+		this.currentPresetIndex = -1;
+	}
+	getCurrentPreset() { return this.presets[this.currentPresetIndex]; }
+	setCurrentPreset(newPreset) { this.presets[this.currentPresetIndex] = newPreset; }
+	presetUI = [];
 	loadPresets() {
 		this.presets = JSON.parse(localStorage.getItem('gtPresets'));
 		if (!this.presets) this.presets = DefaultPresets;
 		// init button templates
 		console.log(this.presets);
+		for (let item of this.presetUI) {
+			item.release();
+		};
+		this.presetUI = [];
 		for (let i = 0; i < this.presets.length; i++) {
-			console.log(i+": "+this.presets[i]);
-		}
+			let currentPresetUIBinding = new gtUIBinding(
+				this,
+				UISyncMode.TOUI,
+				UIBindingTypeValueSource.INNERTEXT,
+				{
+					selfID: 'preset_'+i,
+					value: this.presets[i].universal.gameName,
+				},
+				UIBindingTypeTemplate.BUTTON,
+				ValidationFunction.NONE,
+				"game_presets"
+			);
+			console.log(this.presets[i].universal.gameName);
+			currentPresetUIBinding.thisElem.addEventListener('click', () => this.presetClick(i));
+			this.presetUI.push(currentPresetUIBinding);
+		};
+	}
+	presetClick(index) {
+		console.log("edit preset "+index);
+		this.currentPresetIndex = index;
+		if (this.owner) if (this.owner.gameManager) this.owner.gameManager.setCompleteConfig(this.getCurrentPreset());
+		SetPage(AppPage.CONFIG);
 	}
 	newPreset() {
 		console.log('new preset @ ' + this.presets.length);
@@ -1247,6 +1289,7 @@ class gtConfigManager {
 		this.owner.goToPlay()
 	}
 	backToLoad() {
+		this.loadPresets();
 		this.currentPresetIndex = -1;
 		SetPage(AppPage.LOAD);
 	}
@@ -1255,27 +1298,39 @@ class gtConfigManager {
 	}
 	savePreset() {
 		let config = this.owner.gameManager.getCompleteConfig();
-		//this.presets[this.currentPresetIndex] = config;
-		if (this.currentPresetIndex in this.presets) this.presets[this.currentPresetIndex] = config;
+		if (this.currentPresetIndex in this.presets) this.setCurrentPreset(config);
 		else this.presets.push(config);
-		console.log(this.presets[this.currentPresetIndex]);
 		localStorage.setItem('gtPresets', JSON.stringify(this.presets));
-		console.log(this.presets);
 	}
 	deletePreset() {
 		let index = this.currentPresetIndex;
 		this.presets.splice(index, 1);
-		localStorage.setItem('gtPresets', JSON.stringify(this.presets));
+		if (this.presets.length <= 0) localStorage.clear();
+		else localStorage.setItem('gtPresets', JSON.stringify(this.presets));
+		this.backToLoad();
 	}
-	devRMall() { localStorage.clear(); }
+	devRMall() {
+		localStorage.clear();
+		this.reset();
+		this.loadPresets();
+	}
 }
 
 class gtGameManager {
 	constructor(owner) {
 		this.owner = owner;
 	}
-	universal = new gmUniversal();
-	gametypeSpecific = new gtModule();
+	universal = new gmUniversal(this);
+	gametypeSpecific = new gtModule(this);
+	updateGametypeSpecific() {
+		let value = this.universal.configUI.gameType.getValue();
+		console.log(value);
+		let type = getKeyByValue(ObjectiveType, value);
+		console.log(type);
+		this.gametypeSpecific = ObjectiveTypeClass[type](this);
+		console.log(this.gametypeSpecific);
+		//console.log(ObjectiveTypeClass[type](this));
+	}
 	/* configUI = { // UI bindings corresponding to form. probably move this to gtConfigManager. should map perfectly to config object which holds the actual values. uses ConfigProp
 		universal: { // map these directly to classes?
 			// new gtConfigProp() 1, new gtConfigProp() 2, etc.
@@ -1309,6 +1364,13 @@ class gtGameManager {
 		}
 	} */
 	getCompleteConfig = () => { return { universal: extractObj(this.universal.configUI), gametypeSpecific: extractObj(this.gametypeSpecific.configUI) } };
+	setCompleteConfig = (config) => {
+		setObjData(config.universal, this.universal.configUI); //should automatically set this.gametypeSpecific properly.
+		setObjData(config.gametypeSpecific, this.gametypeSpecific.configUI);
+		//setObjData(universal and gametypespecific obj's);
+		// set this.gametypeSpecific based on objective type defined in this.universal.
+		// reverse extract obj, populate *.configUI with *.config values retrieved from current preset being loaded.
+	}
 }
 
 class gtModule {
@@ -1319,7 +1381,6 @@ class gtModule {
 	configUI = {};
 	gameUI = {};
 	gameState;
-	
 }
 
 class gmUniversal extends gtModule {
@@ -1347,8 +1408,6 @@ class gmUniversal extends gtModule {
 			ValidationFunction.STRING,
 			'setup_controls',
 			false,
-			() => {},
-			['config','gameName'],
 		),
 		gameType: new gtUIBinding(
 			this,
@@ -1365,13 +1424,12 @@ class gmUniversal extends gtModule {
 			'setup_controls',
 			false,
 			() => {},
-			['config','gameType'],
+			() => { if (this.owner) if(typeof this.owner.updateGametypeSpecific === 'function') this.owner.updateGametypeSpecific(); },
 		),
 		countdown: 5000,
 		timeLimit: 600000,
 		scoreLimit: 10,
 		teams: [Team.RED, Team.BLUE],
-		
 	};
 	gameState = {
 
@@ -1386,7 +1444,7 @@ class gmTDM extends gtModule {
 		super(owner);
 	}
 	configUI = {
-
+		tempName:"tdm"
 	};
 	gameUI = {
 
@@ -1401,7 +1459,7 @@ class gmKOTH extends gtModule {
 		super(owner);
 	}
 	configUI = {
-
+		tempName:"koth"
 	};
 	gameUI = {
 
@@ -1416,7 +1474,7 @@ class gmDisarm extends gtModule {
 		super(owner);
 	}
 	configUI = {
-
+		tempName:"disarm"
 	};
 	gameUI = {
 
@@ -1431,7 +1489,7 @@ class gm3T extends gtModule {
 		super(owner);
 	}
 	configUI = {
-
+		tempName:"ttt"
 	};
 	gameUI = {
 
