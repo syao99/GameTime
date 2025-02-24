@@ -147,6 +147,13 @@ setObjData = (source, destination) => {
 		destination[key].setValue(source[key]);
 	});
 }
+resetObjData = (destination) => {
+	Object.keys(destination).forEach(key => {
+		console.log(destination);
+		if (typeof destination[key].setToDefault === 'function')
+		destination[key].setToDefault();
+	});
+}
 getKeyByValue = (object, value) => {
 	return Object.keys(object).find(key => object[key] === value);
 }
@@ -200,6 +207,9 @@ const UIValueSource = Object.freeze({
 	CSSWIDTH: 'CSSWidth',
 	OTHER: 'Other',
 	AUTO: 'Auto',
+	MULTIVALUE: 'MultiValue',
+	MULTIINNERTEXT: 'MultiInnerText',
+	CHECKED: 'Checked',
 });
 
 const UIBindingType = Object.freeze({
@@ -216,8 +226,8 @@ const UIBindingType = Object.freeze({
 });
 
 const UIBindingTypeValueSource = Object.freeze({
-	TIMEHHMMSS: UIValueSource.VALUE,
-	TIMEMMSS: UIValueSource.VALUE,
+	TIMEHHMMSS: UIValueSource.MULTIVALUE,
+	TIMEMMSS: UIValueSource.MULTIVALUE,
 	TIMESS: UIValueSource.VALUE,
 	STRING: UIValueSource.VALUE,
 	RANGEDINT: UIValueSource.VALUE,
@@ -229,9 +239,9 @@ const UIBindingTypeValueSource = Object.freeze({
 });
 
 const UIBindingTypeTemplate = Object.freeze({
-	TIMEHHMMSS: () => `
+	TIMEHHMMSS: (params) => `
 		<label id='${params.containerID}' class='line-item'>
-			${params.displayName} <input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[0]}' />h
+			${params.displayName} <input type='number' id='${params.selfID}_hrs' min='0' max='24' value='${params.value[0]}' />h
 			&nbsp;:&nbsp;
 			<input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[1]}' />m
 			&nbsp;:&nbsp;
@@ -249,8 +259,7 @@ const UIBindingTypeTemplate = Object.freeze({
 	TIMESS: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item'>
-			<input type='number' id='${params.selfID}' min='0' max='59' value='${params.value}' />
-			${params.displayName} <input type='number' id='${params.selfID}_secs' min='0' max='59' value='0' />s
+			${params.displayName} <input type='number' id='${params.selfID}' min='0' max='59' value='${params.value}' />s
 		</label>
 		`,
 	STRING: (params) =>
@@ -278,6 +287,11 @@ const UIBindingTypeTemplate = Object.freeze({
 			${params.options.map(option => `<option value='${option}'>${option}</option>`).join('')}
 			</select>
 		</label>
+		`,
+	CHECKBOXES: (params) =>
+		`
+			<h4>${params.displayName}</h4>
+			${params.options.map(option => `<label class='line-item wb wb-switch'>${option}<input type="checkbox" value='${option}' /><span class="wb"></span></label>`).join('')}
 		`,
 	BUTTON: (params) =>
 		`
@@ -382,9 +396,7 @@ const ValidationFunction = Object.freeze({
 	},
 });
 
-const DefaultPresets = [
-	
-];
+const DefaultPresets = [];
 
 const PresetBtnTemplate = (params) => `
 <button id='${params.selfID}'>${params.displayName}</button>
@@ -1112,11 +1124,10 @@ class gtGameStatics {
 class gtUIBinding {
 	constructor(
 		owner,
-		UISyncMode = UISyncMode.TOUI,
 		valueSource = UIValueSource.INNERTEXT,
 		templateParams = {
 			containerID: '',
-			selfID: '',
+			selfID: 'default_self_id',
 			displayName: '',
 			value: '', // or array for time fields.
 			min: '',
@@ -1125,22 +1136,21 @@ class gtUIBinding {
 		},
 		template = (params) => `<div id='${params.containerID}'>${params.displayName} <input type='text' id='${params.selfID}+_input' value='${params.value}' /></div>`,
 		validate = (newValue, oldValue) => newValue,
-		hostID = 'ins-target',
-		buttonClickHold = true,
+		hostID = 'default_host_id',
 		buttonOnClick = () => {},
 		onValueChange = () => {},
+		buttonClickHold = false,
 		//updateTarget,
 	) {
 		this.owner = owner;
-		this.UISyncMode = UISyncMode;
 		this.valueSource = valueSource;
 		this.templateParams = templateParams;
 		this.template = template;
 		this.validate = validate;
 		this.hostID = hostID;
-		this.buttonClickHold = buttonClickHold;
 		this.buttonOnClick = buttonOnClick;
 		this.onValueChange = onValueChange;
+		this.buttonClickHold = buttonClickHold;
 		//this.updateTarget = updateTarget;
 
 		this.hostElem;
@@ -1148,46 +1158,93 @@ class gtUIBinding {
 		this.lastValue;
 		this.changeListener = () => { this.tryUpdate() }
 		this.hostElem = $(`#${this.hostID}`);
+		this.defaultValue = templateParams.value;
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
-			this.thisElem = $(`#${this.templateParams.selfID}`);
+			this.thisElem = elemByID(this.templateParams.selfID);//$(`#${this.templateParams.selfID}`);
+			if (this.valueSource == UIValueSource.MULTIVALUE) {
+				this.thisElem = [];
+				if (elemByID(this.templateParams.selfID+"_hrs")) this.thisElem.push(elemByID(this.templateParams.selfID+"_hrs"));
+				if (elemByID(this.templateParams.selfID+"_mins")) this.thisElem.push(elemByID(this.templateParams.selfID+"_mins"));
+				if (elemByID(this.templateParams.selfID+"_secs")) this.thisElem.push(elemByID(this.templateParams.selfID+"_secs"));
+				if (this.valueSource === UIValueSource.VALUE) {
+					for (const item of this.thisElem) {
+						item.addEventListener('change', this.changeListener);
+					}
+				}
+				return;
+			}
 			if (this.valueSource === UIValueSource.VALUE && this.thisElem) {
 				this.thisElem.addEventListener('change', this.changeListener);
 			}
 			if (!buttonClickHold) this.thisElem.addEventListener('click', this.buttonOnClick);
 		}
+		
 	}
 	setValue(newValue) {
 		this.lastValue = newValue;
 		if (!this.thisElem) return;
-		this.templateParams.newValue = newValue;
+		if (!newValue) return;
+		this.templateParams.value = newValue;
 		//this.thisElem.outerHTML = this.template(this.templateParams);
 		//return;
-		switch (this.valueSource) {
-		case UIValueSource.INNERTEXT:
-			this.thisElem.innerText = newValue;
-		break;
-		case UIValueSource.VALUE:
-			this.thisElem.value = newValue;
-		break;
-		default:
-		break;
+		if (this.valueSource === UIValueSource.MULTIVALUE || this.valueSource === UIValueSource.MULTIINNERTEXT) {
+			for (let i = 0; i < this.thisElem.length; i++) {//(const elem of this.thisElem) {
+				if (i >= newValue.length) return;
+				switch (this.valueSource) {
+					case UIValueSource.MULTIINNERTEXT:
+						this.thisElem[i].innerText = newValue[i];
+					break;
+					case UIValueSource.MULTIVALUE:
+						this.thisElem[i].value = newValue[i];
+					break;
+				}
+			}
+			return;
+		}
+		else {
+			switch (this.valueSource) {
+				case UIValueSource.INNERTEXT:
+					this.thisElem.innerText = newValue;
+				break;
+				case UIValueSource.VALUE:
+					this.thisElem.value = newValue;
+				break;
+				default:
+				break;
+			}
 		}
 		if (this.owner) if (typeof this.owner.onUpdateValue === 'function') this.owner.onUpdateValue(this, newValue);
 		if (typeof this.onValueChange === 'function') this.onValueChange();
 	}
 	getValue() {
 		if (!this.thisElem) return null;
+		if (this.valueSource === UIValueSource.MULTIVALUE || this.valueSource === UIValueSource.MULTIINNERTEXT) {
+			let newVal = [];
+			for (const elem of this.thisElem) {
+				switch (this.valueSource) {
+					case UIValueSource.MULTIINNERTEXT:
+						newVal.push(elem.innerText);
+					break;
+					case UIValueSource.MULTIVALUE:
+						newVal.push(elem.value);
+					break;
+				}
+			}
+			console.log("getValue: ")
+			console.log(newVal);
+			return newVal;
+		}
 		switch (this.valueSource) {
-		case UIValueSource.INNERTEXT:
-			return this.thisElem.innerText;
-		//break;
-		case UIValueSource.VALUE:
-			return this.thisElem.value;
-		//break;
-		default:
-			return null;
-		//break;
+			case UIValueSource.INNERTEXT:
+				return this.thisElem.innerText;
+			//break;
+			case UIValueSource.VALUE:
+				return this.thisElem.value;
+			//break;
+			default:
+				return null;
+			//break;
 		}
 	}
 	tryUpdate() {
@@ -1204,11 +1261,21 @@ class gtUIBinding {
 			this.thisElem.classList.remove('hide');
 		}
 	}
+	setToDefault() {
+		this.setValue(this.defaultValue);
+	}
 	release() {
 		if (this.thisElem) {
 			this.thisElem.removeEventListener('change', this.listener);
 			this.thisElem.removeEventListener('click', this.listener);
 			this.thisElem.remove();
+		}
+		else {
+			for (const elem of this.thisElem) {
+				elem.removeEventListener('change', this.listener);
+				elem.removeEventListener('click', this.listener);
+				elem.remove();
+			}
 		}
 		//super.release();
 	}
@@ -1221,14 +1288,14 @@ class gtConfigManager {
 		this.loadPresets();
 		elemByID('btn_new_preset').addEventListener('click', () => this.newPreset());
 		elemByID('btn_paste_preset').addEventListener('click', () => this.pastePreset());
-		elemByID('btn_edit_preset').addEventListener('click', () => this.editPreset());
+		//elemByID('btn_edit_preset').addEventListener('click', () => this.editPreset());
 		elemByID('btn_play').addEventListener('click', () => this.goToPlay());
-		elemByID('btn_back_from_config').addEventListener('click', () => this.backToLoad());
-		elemByID('btn_back_from_game').addEventListener('click', () => this.backToLoad());
+		elemByID('btn_back_from_config').addEventListener('click', () => this.backFromConfig());
+		elemByID('btn_back_from_game').addEventListener('click', () => this.backFromGame());
 		elemByID('btn_copy_preset').addEventListener('click', () => this.copyPreset());
 		elemByID('btn_del_preset').addEventListener('click', () => this.deletePreset());
-		elemByID('btn_save_preset').addEventListener('click', () => this.savePreset());
-		elemByID('btn_dev_rmall').addEventListener('click', () => this.devRMall());
+		//elemByID('btn_save_preset').addEventListener('click', () => this.savePreset());
+		elemByID('btn_dev_delall').addEventListener('click', () => this.delAll());
 	}
 	presets = [];
 	currentPresetIndex = -1;
@@ -1241,17 +1308,17 @@ class gtConfigManager {
 	presetUI = [];
 	loadPresets() {
 		this.presets = JSON.parse(localStorage.getItem('gtPresets'));
-		if (!this.presets) this.presets = DefaultPresets;
+		if (!this.presets) this.presets = [];//DefaultPresets; // DefaultPresets is not returning empty array when it's supposed to.
 		// init button templates
 		console.log(this.presets);
-		for (let item of this.presetUI) {
+		for (const item of this.presetUI) {
 			item.release();
 		};
 		this.presetUI = [];
 		for (let i = 0; i < this.presets.length; i++) {
+			console.log(this.presets.length);
 			let currentPresetUIBinding = new gtUIBinding(
 				this,
-				UISyncMode.TOUI,
 				UIBindingTypeValueSource.INNERTEXT,
 				{
 					selfID: 'preset_'+i,
@@ -1262,12 +1329,14 @@ class gtConfigManager {
 				"game_presets"
 			);
 			console.log(this.presets[i].universal.gameName);
-			currentPresetUIBinding.thisElem.addEventListener('click', () => this.presetClick(i));
+			currentPresetUIBinding.thisElem.addEventListener('click', () => this.presetClick(i, currentPresetUIBinding.thisElem));
 			this.presetUI.push(currentPresetUIBinding);
 		};
 	}
-	presetClick(index) {
-		console.log("edit preset "+index);
+	presetClick(index, elem) {
+		console.log("select preset "+index);
+		for (const item of this.presetUI) item.thisElem.classList.remove('selected');
+		elem.classList.add('selected');
 		this.currentPresetIndex = index;
 		if (this.owner) if (this.owner.gameManager) this.owner.gameManager.setCompleteConfig(this.getCurrentPreset());
 		SetPage(AppPage.CONFIG);
@@ -1275,23 +1344,33 @@ class gtConfigManager {
 	newPreset() {
 		console.log('new preset @ ' + this.presets.length);
 		this.currentPresetIndex = this.presets.length;
-		//this.presets.push(undefined);
-
+		if (this.owner) if (this.owner.gameManager) this.owner.gameManager.resetConfigUI();
 		SetPage(AppPage.CONFIG);
 	}
 	pastePreset() {
 		console.log('paste preset');
 	}
 	editPreset() {
-
+		//if (this.owner) if (this.owner.gameManager) this.owner.gameManager.setCompleteConfig(this.getCurrentPreset());
+		//SetPage(AppPage.CONFIG);
 	}
 	goToPlay() {
+		this.cancelTimeout();
+		this.savePreset();
 		this.owner.goToPlay()
 	}
 	backToLoad() {
 		this.loadPresets();
 		this.currentPresetIndex = -1;
 		SetPage(AppPage.LOAD);
+	}
+	backFromConfig() {
+		this.cancelTimeout();
+		this.savePreset();
+		this.backToLoad();
+	}
+	backFromGame() {
+		this.backToLoad();
 	}
 	copyPreset() {
 		console.log('copy preset');
@@ -1309,10 +1388,20 @@ class gtConfigManager {
 		else localStorage.setItem('gtPresets', JSON.stringify(this.presets));
 		this.backToLoad();
 	}
-	devRMall() {
+	delAll() {
 		localStorage.clear();
 		this.reset();
 		this.loadPresets();
+	}
+	saveTimeoutHandle;
+	cancelTimeout() { if (this.saveTimeoutHandle) clearTimeout(this.saveTimeoutHandle); }
+	onUpdateValue() {
+		console.log("on update value");
+		this.cancelTimeout();
+		this.saveTimeoutHandle = setTimeout(() => {
+			console.log("on save timer exec.");
+			this.savePreset();
+		}, 1000);
 	}
 }
 
@@ -1363,13 +1452,17 @@ class gtGameManager {
 
 		}
 	} */
-	getCompleteConfig = () => { return { universal: extractObj(this.universal.configUI), gametypeSpecific: extractObj(this.gametypeSpecific.configUI) } };
-	setCompleteConfig = (config) => {
+	getCompleteConfig() { return { universal: extractObj(this.universal.configUI), gametypeSpecific: extractObj(this.gametypeSpecific.configUI) } };
+	setCompleteConfig(config) {
 		setObjData(config.universal, this.universal.configUI); //should automatically set this.gametypeSpecific properly.
 		setObjData(config.gametypeSpecific, this.gametypeSpecific.configUI);
 		//setObjData(universal and gametypespecific obj's);
 		// set this.gametypeSpecific based on objective type defined in this.universal.
 		// reverse extract obj, populate *.configUI with *.config values retrieved from current preset being loaded.
+	}
+	resetConfigUI() {
+		resetObjData(this.universal.configUI);
+		resetObjData(this.gametypeSpecific.configUI);
 	}
 }
 
@@ -1378,6 +1471,7 @@ class gtModule {
 		this.owner = owner;
 	}
 	// objects
+	onUpdateValue() { if (this.owner) if (this.owner.owner) if (this.owner.owner.configManager) if (typeof this.owner.owner.configManager.onUpdateValue === 'function') this.owner.owner.configManager.onUpdateValue() }
 	configUI = {};
 	gameUI = {};
 	gameState;
@@ -1397,7 +1491,6 @@ class gmUniversal extends gtModule {
 		teams: new gtConfigProp(this, 'Teams', EntryType.Team, [Team.RED, Team.BLUE], null, null, null), */
 		gameName: new gtUIBinding(
 			this,
-			UISyncMode.TODATA,
 			UIValueSource.VALUE,
 			{
 				selfID: 'game_name',
@@ -1407,11 +1500,9 @@ class gmUniversal extends gtModule {
 			UIBindingTypeTemplate.STRING,
 			ValidationFunction.STRING,
 			'setup_controls',
-			false,
 		),
 		gameType: new gtUIBinding(
 			this,
-			UISyncMode.TODATA,
 			UIValueSource.VALUE,
 			{
 				selfID: 'game_type',
@@ -1422,14 +1513,58 @@ class gmUniversal extends gtModule {
 			UIBindingTypeTemplate.SELECT,
 			ValidationFunction.NONE,
 			'setup_controls',
-			false,
 			() => {},
 			() => { if (this.owner) if(typeof this.owner.updateGametypeSpecific === 'function') this.owner.updateGametypeSpecific(); },
 		),
-		countdown: 5000,
-		timeLimit: 600000,
-		scoreLimit: 10,
-		teams: [Team.RED, Team.BLUE],
+		countdown: new gtUIBinding(
+			this,
+			UIValueSource.MULTIVALUE,
+			{
+				selfID: 'countdown',
+				displayName: 'Countdown',
+				value: [0,5],
+			},
+			UIBindingTypeTemplate.TIMEMMSS,
+			ValidationFunction.NONE,
+			'setup_controls',
+		),
+		timeLimit: new gtUIBinding(
+			this,
+			UIValueSource.MULTIVALUE,
+			{
+				selfID: 'time_limit',
+				displayName: 'Time Limit',
+				value: [0,10,0],
+			},
+			UIBindingTypeTemplate.TIMEHHMMSS,
+			ValidationFunction.NONE,
+			'setup_controls',
+		),
+		scoreLimit: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				selfID: 'score_limit',
+				displayName: 'Score Limit',
+				value: 10,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.UINT,
+			'setup_controls',
+		),
+		teams: new gtUIBinding(
+			this,
+			UIValueSource.MULTIVALUE,
+			{
+				selfID: 'teams',
+				displayName: 'Teams',
+				value: [Team.RED, Team.BLUE],
+				options: getValuesAsArray(Team),
+			},
+			UIBindingTypeTemplate.CHECKBOXES,
+			ValidationFunction.UINT,
+			'setup_controls',
+		),
 	};
 	gameState = {
 

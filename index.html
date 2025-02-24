@@ -20,7 +20,7 @@
 	<script defer type="text/javascript" src="js/gt.js"></script>
 </head>
 <body>
-	<div id="ins-target">
+	<div id="default_host_id">
 		<div id="pre-test"></div>
 	</div>
 
@@ -28,7 +28,7 @@
 	<h3>Game Selection</h3>
 	<button id="btn_new_preset"><i class="fa fa-plus"></i> Create New Preset</button>
 	<button id="btn_paste_preset"><i class="fa fa-paste"></i> Paste Preset</button>
-	<button id="btn_dev_rmall"><i class="fa fa-bomb"></i>Delete All</button>
+	<button id="btn_dev_delall"><i class="fa fa-bomb"></i>Delete All</button>
 	<div class="button_group" id="game_presets">
 		<!--for each preset-->
 		<!--<button id="">Preset 1</button>
@@ -37,33 +37,36 @@
 		<button id="">Preset 4</button>
 		<button id="">Preset 5</button>-->
 	</div>
-	<button id="btn_edit_preset"><i class="fa fa-edit"></i> Edit</button>
-	<button id="btn_play"><i class="fa fa-play"></i>Play</button>
+	<!-- <button id="btn_edit_preset"><i class="fa fa-edit"></i> Edit</button> -->
+	
 </main>
 
 <main id="config">
+	<h1>Game Setup</h1>
 	<section id="setup_controls">
-		<h1>Game Setup</h1>
 		<button id="btn_back_from_config"><i class="fa fa-chevron-left"></i>Back</button>
 		<button id="btn_copy_preset"><i class="fa fa-copy"></i>Copy</button>
 		<button id="btn_del_preset"><i class="fa fa-trash"></i>Delete</button>
-		<button id="btn_save_preset"><i class="fa fa-save"></i>Save</button>
-		<div id="confirm_dialog">
+		<!-- <button id="btn_save_preset"><i class="fa fa-save"></i>Save</button> -->
+		<button id="btn_play"><i class="fa fa-play"></i>Play</button>
+		<!-- <div id="confirm_dialog">
 			<p>Are You Sure?</p>
 			<button class="confirm-btn"><i class="fa fa-close"></i></button>
 			<button class="cancel-btn"><i class="fa fa-check"></i></button>
-		</div>
+		</div> -->
 	</section>
+	<h4>Game Options</h4>
 	<section id="gamemode_universal">
-		<h4>Game Options</h4>
-		<label class="line-item">Game Name <input type="text" id="game_name" value="NewGame" /></label>
+		<!-- <label class="line-item">Game Name <input type="text" id="game_name" value="NewGame" /></label>
 		<label class="line-item">Game Type <select id="game_type"><option>Timer Only</option><option>Team Deathmatch</option><option>King of the Hill / Outpost Capture</option><option>Disarm</option><option>Trouble in Traitor Town</option></select></label>
 		<label class="line-item">Countdown <input type="number" id="countdown_mins" min="00" max="59" value="00" step="01" />&nbsp;:&nbsp;<input type="number" id="countdown_secs" min="0" max="59" value="05" step="1" />s</label>
 		<label class="line-item">Time Limit <input type="number" id="timelimit_mins" min="00" max="59" value="10" />m&nbsp;:&nbsp;<input type="number" id="timelimit_secs" min="0" max="59" value="00" />s</label>
 		<label class="line-item">Score Limit <input type="number" id="scorelimit" min="0" max="10000" value="100" />pts</label>
-		<label class="line-item wb wb-switch">Red Team <input type="checkbox" id="scorelimit" value="red" /><span class="wb"></span></label>
+		<label class="line-item wb wb-switch">Red Team <input type="checkbox" id="scorelimit" value="red" /><span class="wb"></span></label> -->
 	</section>
-	<section id="gamemode_hillpost">
+	<section id="gamemode_typespecific">
+	</section>
+	<!-- <section id="gamemode_hillpost">
 		<h4>King of the Hill / Outpost</h4>
 		<label class="line-item">Captured Time Limit <input type="number" id="hp_capd_time_limit_mins" min="0" max="59" value="10" />m&nbsp;:&nbsp;<input type="number" id="capd_time_limit_secs" min="0" max="59" value="00" />s</label>
 		<label class="line-item">Time To Capture <input type="number" id="hp_time_to_cap" min="0" max="59" value="00" step="01" />s</label>
@@ -90,7 +93,7 @@
 		<label class="line-item">Player Count Total <input type="number" id="3t_playercount" min="0" value="10" />players</label>
 		<label class="line-item">Traitor Count <input type="number" id="3t_traitorcount" min="0" value="3" /></label>
 		<label class="line-item">Sheriff Count <input type="number" id="3t_sheriffcount" min="0" value="1" /></label>
-	</section>
+	</section> -->
 </main>
 
 <main id="game">
