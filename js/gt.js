@@ -162,12 +162,15 @@ getKeyByValue = (object, value) => {
 // 01 enums & globals
 
 const Team = Object.freeze({
-	NONE: 'None',
-	ANY: 'Any',
 	RED: 'Red',
 	BLUE: 'Blue',
 	GREEN: 'Green',
 	YELLOW: 'Yellow',
+});
+
+const TeamAccessRule = Object.freeze({
+	NONE: 'None',
+	ANY: 'Any',
 	ATTACKERS: 'Attackers',
 	DEFENDERS: 'Defenders',
 });
@@ -290,19 +293,21 @@ const UIBindingTypeTemplate = Object.freeze({
 		`,
 	CHECKBOXES: (params) =>
 		`
+		<div id="${params.containerID}">
 			<h4>${params.displayName}</h4>
 			${params.options.map(option => `<label class='line-item wb wb-switch'>${option}<input type="checkbox" value='${option}' /><span class="wb"></span></label>`).join('')}
+		</div>
 		`,
 	BUTTON: (params) =>
 		`
-		<button id='${params.selfID}'>${params.value}</button>
+		<label id="${params.containerID}"><button id='${params.selfID}'>${params.value}</button></label>
 		`,
 	STATUSBAR: (params) =>
 		`
 		`,
 	SIMPLETEXT: (params) =>
 		`
-		<${params.tag}>${params.value}</${params.tag}>
+		<${params.tag} id="${params.containerID}">${params.value}</${params.tag}>
 		`,
 });
 
@@ -411,20 +416,20 @@ SetPage = (page) => {
 
 // 02 base framework classes
 
-// Assuming GTBaseObject has been defined and includes a proper release() method.
+// Assuming GTBaseObject has been defined and includes a proper remove() method.
 /* class deprecated_gtBaseObject {
 	constructor(owner, subObjects = new Map()) {
 		this.owner = owner;
 		this.subObjects = subObjects;
 		this.isReleased = false; // To prevent duplicate release calls.
 	}
-	release() {
+	remove() {
 		if (this.isReleased) return;
 		this.isReleased = true;
 		// Recursively release sub-objects.
 		for (let subObj of this.subObjects.values()) {
-			if (typeof subObj.release === 'function') {
-				subObj.release();
+			if (typeof subObj.remove === 'function') {
+				subObj.remove();
 			}
 		}
 		this.subObjects.clear();
@@ -436,8 +441,8 @@ SetPage = (page) => {
 	setSubObject(name, obj) {
 		// If an object exists with that name, release it first.
 		const existing = this.getSubObject(name);
-		if (existing && typeof existing.release === 'function') {
-			existing.release();
+		if (existing && typeof existing.remove === 'function') {
+			existing.remove();
 		}
 		this.subObjects.set(name, obj);
 	}
@@ -496,9 +501,9 @@ class gtTickable {
 	end() {
 		this.setTickEnabled(false);
 	}
-	release() {
+	remove() {
 		this.setTickEnabled(false);
-		super.release();
+		super.remove();
 	}
 }
 
@@ -631,12 +636,12 @@ class gtTimer extends gtTickable {
 			this.thisElem.classList.remove('hide');
 		}
 	}
-	release() {
+	remove() {
 		if (this.thisElem) {
 			this.thisElem.removeEventListener('change', this.listener);
 			this.thisElem.remove();
 		}
-		super.release();
+		super.remove();
 	}
 } */
 	
@@ -1155,6 +1160,7 @@ class gtUIBinding {
 
 		this.hostElem;
 		this.thisElem;
+		this.containerElem;
 		this.lastValue;
 		this.changeListener = () => { this.tryUpdate() }
 		this.hostElem = $(`#${this.hostID}`);
@@ -1162,6 +1168,7 @@ class gtUIBinding {
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
 			this.thisElem = elemByID(this.templateParams.selfID);//$(`#${this.templateParams.selfID}`);
+			this.containerElem = elemByID(this.templateParams.containerID);
 			if (this.valueSource == UIValueSource.MULTIVALUE) {
 				this.thisElem = [];
 				if (elemByID(this.templateParams.selfID+"_hrs")) this.thisElem.push(elemByID(this.templateParams.selfID+"_hrs"));
@@ -1264,20 +1271,21 @@ class gtUIBinding {
 	setToDefault() {
 		this.setValue(this.defaultValue);
 	}
-	release() {
-		if (this.thisElem) {
+	remove() {
+		/* if (this.thisElem) {
 			this.thisElem.removeEventListener('change', this.listener);
 			this.thisElem.removeEventListener('click', this.listener);
 			this.thisElem.remove();
 		}
 		else {
-			for (const elem of this.thisElem) {
+			for (const elem of this.Elem) {
 				elem.removeEventListener('change', this.listener);
 				elem.removeEventListener('click', this.listener);
 				elem.remove();
 			}
-		}
-		//super.release();
+		} */
+		this.thisElem.remove();
+		this.containerElem.remove();
 	}
 }
 
@@ -1312,7 +1320,7 @@ class gtConfigManager {
 		// init button templates
 		console.log(this.presets);
 		for (const item of this.presetUI) {
-			item.release();
+			item.remove();
 		};
 		this.presetUI = [];
 		for (let i = 0; i < this.presets.length; i++) {
@@ -1413,11 +1421,12 @@ class gtGameManager {
 	gametypeSpecific = new gtModule(this);
 	updateGametypeSpecific() {
 		let value = this.universal.configUI.gameType.getValue();
-		console.log(value);
+		//console.log(value);
 		let type = getKeyByValue(ObjectiveType, value);
-		console.log(type);
+		//console.log(type);
+		for (let binding in this.gametypeSpecific.configUI) if (typeof this.gametypeSpecific.configUI[binding].remove === 'function') this.gametypeSpecific.configUI[binding].remove();
 		this.gametypeSpecific = ObjectiveTypeClass[type](this);
-		console.log(this.gametypeSpecific);
+		//console.log(this.gametypeSpecific);
 		//console.log(ObjectiveTypeClass[type](this));
 	}
 	/* configUI = { // UI bindings corresponding to form. probably move this to gtConfigManager. should map perfectly to config object which holds the actual values. uses ConfigProp
@@ -1475,6 +1484,7 @@ class gtModule {
 	configUI = {};
 	gameUI = {};
 	gameState;
+	clearConfigUI() { for (let binding in this.configUI) if (typeof binding.remove === 'function') binding.remove(); }
 }
 
 class gmUniversal extends gtModule {
@@ -1493,18 +1503,20 @@ class gmUniversal extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
+				containerID: "c_game_name",
 				selfID: 'game_name',
 				displayName: 'Game Name',
 				value: 'New Game',
 			},
 			UIBindingTypeTemplate.STRING,
 			ValidationFunction.STRING,
-			'setup_controls',
+			'gamemode_universal',
 		),
 		gameType: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
 			{
+				containerID: "c_game_type",
 				selfID: 'game_type',
 				displayName: 'Game Type',
 				value: ObjectiveType.NONE,
@@ -1512,7 +1524,7 @@ class gmUniversal extends gtModule {
 			},
 			UIBindingTypeTemplate.SELECT,
 			ValidationFunction.NONE,
-			'setup_controls',
+			'gamemode_universal',
 			() => {},
 			() => { if (this.owner) if(typeof this.owner.updateGametypeSpecific === 'function') this.owner.updateGametypeSpecific(); },
 		),
@@ -1520,39 +1532,42 @@ class gmUniversal extends gtModule {
 			this,
 			UIValueSource.MULTIVALUE,
 			{
+				containerID: "c_countdown",
 				selfID: 'countdown',
 				displayName: 'Countdown',
 				value: [0,5],
 			},
 			UIBindingTypeTemplate.TIMEMMSS,
 			ValidationFunction.NONE,
-			'setup_controls',
+			'gamemode_universal',
 		),
 		timeLimit: new gtUIBinding(
 			this,
 			UIValueSource.MULTIVALUE,
 			{
+				containerID: "c_time_limit",
 				selfID: 'time_limit',
 				displayName: 'Time Limit',
 				value: [0,10,0],
 			},
 			UIBindingTypeTemplate.TIMEHHMMSS,
 			ValidationFunction.NONE,
-			'setup_controls',
+			'gamemode_universal',
 		),
 		scoreLimit: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
 			{
+				containerID: "c_score_limit",
 				selfID: 'score_limit',
 				displayName: 'Score Limit',
 				value: 10,
 			},
 			UIBindingTypeTemplate.RANGEDINT,
 			ValidationFunction.UINT,
-			'setup_controls',
+			'gamemode_universal',
 		),
-		teams: new gtUIBinding(
+		/* teams: new gtUIBinding(
 			this,
 			UIValueSource.MULTIVALUE,
 			{
@@ -1564,7 +1579,7 @@ class gmUniversal extends gtModule {
 			UIBindingTypeTemplate.CHECKBOXES,
 			ValidationFunction.UINT,
 			'setup_controls',
-		),
+		), */
 	};
 	gameState = {
 
@@ -1579,7 +1594,6 @@ class gmTDM extends gtModule {
 		super(owner);
 	}
 	configUI = {
-		tempName:"tdm"
 	};
 	gameUI = {
 
@@ -1594,7 +1608,19 @@ class gmKOTH extends gtModule {
 		super(owner);
 	}
 	configUI = {
-		tempName:"koth"
+		timeToCap: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_time_to_cap",
+				selfID: 'time_to_cap',
+				displayName: 'Time to Capture',
+				value: 5,
+			},
+			UIBindingTypeTemplate.TIMESS,
+			ValidationFunction.UINT,
+			'gamemode_typespecific',
+		),
 	};
 	gameUI = {
 
