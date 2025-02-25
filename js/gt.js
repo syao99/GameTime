@@ -117,14 +117,14 @@ getNestedValue = (obj, keys) => {
 	target[lastKey] = value;
 }*/
 getKeysAsArray = (obj) => {
-	let arr = []
+	let arr = [];
 	Object.keys(obj).forEach(key => {
 		arr.push(key);
 	});
 	return arr;
 }
 getValuesAsArray = (obj) => {
-	let arr = []
+	let arr = [];
 	Object.values(obj).forEach(key => {
 		arr.push(key);
 	});
@@ -174,6 +174,10 @@ const TeamAccessRule = Object.freeze({
 	ATTACKERS: 'Attackers',
 	DEFENDERS: 'Defenders',
 });
+
+/*const StartingTeam = Object.freeze({
+
+});*/
 
 const ObjectiveType = Object.freeze({
 	NONE: 'None, Timer Only',
@@ -1608,6 +1612,21 @@ class gmKOTH extends gtModule {
 		super(owner);
 	}
 	configUI = {
+		startingTeam: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_starting_team",
+				selfID: 'starting_team',
+				displayName: 'Starting Team',
+				value: "None",
+				options: getValuesAsArray(Team).push("None"),
+			},
+			UIBindingTypeTemplate.SELECT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		//usableByTeams: new gtUIBinding(),
 		timeToCap: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
@@ -1621,6 +1640,11 @@ class gmKOTH extends gtModule {
 			ValidationFunction.UINT,
 			'gamemode_typespecific',
 		),
+		//canOnlyCapOnce: new gtUIBinding(),
+		//neutralizeBeforeCap: new gtUIBinding(),
+		//pointsOnCap: new gtUIBinding(),
+		//pointsOnOwnershipPerSecond:  new gtUIBinding(),
+
 	};
 	gameUI = {
 
