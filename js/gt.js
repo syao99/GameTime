@@ -142,14 +142,14 @@ extractObj = (source) => {
 }
 setObjData = (source, destination) => {
 	Object.keys(source).forEach(key => {
-		console.log(source);
+		//console.log(source);
 		if (typeof destination[key].setValue === 'function')
 		destination[key].setValue(source[key]);
 	});
 }
 resetObjData = (destination) => {
 	Object.keys(destination).forEach(key => {
-		console.log(destination);
+		//console.log(destination);
 		if (typeof destination[key].setToDefault === 'function')
 		destination[key].setToDefault();
 	});
@@ -281,10 +281,10 @@ const UIBindingTypeTemplate = Object.freeze({
 			${params.displayName} <input type='number' id='${params.selfID}' min=${params.min} max=${params.max} value='${params.value}' />
 		</label>
 		`,
-	BOOLEAN: (params) =>
+	BOOL: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item wb wb-switch'>
-			${params.displayName} <input type='checkbox' id='${params.selfID}' value='${params.value}' /><span class='wb'></span>
+			${params.displayName} <input type='checkbox' id='${params.selfID}' ${params.value ? `checked` : ``} /><span class='wb'></span>
 		</label>
 		`,
 	SELECT: (params) =>
@@ -295,7 +295,7 @@ const UIBindingTypeTemplate = Object.freeze({
 			</select>
 		</label>
 		`,
-	CHECKBOXES: (params) =>
+	CHECKBOXES: (params) => // NOT SUPPORTED ANYMORE
 		`
 		<div id="${params.containerID}">
 			<h4>${params.displayName}</h4>
@@ -401,9 +401,14 @@ const ValidationFunction = Object.freeze({
 		newNumber = Math.round(newNumber);
 	},
 	STRING: (newValue, oldValue) => {
-		return newValue;
+		return ValidationFunction.NONE;
+	},
+	BOOL: (newValue, oldValue) => {
+		return newValue ? true : false;
 	},
 });
+
+const IsValid = (val) => val != undefined && val != null;
 
 const DefaultPresets = [];
 
@@ -1195,10 +1200,14 @@ class gtUIBinding {
 	setValue(newValue) {
 		this.lastValue = newValue;
 		if (!this.thisElem) return;
-		if (!newValue) return;
-		this.templateParams.value = newValue;
+		if (!IsValid(newValue)) return;
+		//this.templateParams.value = newValue;
 		//this.thisElem.outerHTML = this.template(this.templateParams);
 		//return;
+		if (this.thisElem.type === 'checkbox') {
+			this.thisElem.checked = newValue;
+			return;
+		}
 		if (this.valueSource === UIValueSource.MULTIVALUE || this.valueSource === UIValueSource.MULTIINNERTEXT) {
 			for (let i = 0; i < this.thisElem.length; i++) {//(const elem of this.thisElem) {
 				if (i >= newValue.length) return;
@@ -1225,11 +1234,12 @@ class gtUIBinding {
 				break;
 			}
 		}
-		if (this.owner) if (typeof this.owner.onUpdateValue === 'function') this.owner.onUpdateValue(this, newValue);
+		//if (this.owner) if (typeof this.owner.onUpdateValue === 'function') this.owner.onUpdateValue(this, newValue);
 		if (typeof this.onValueChange === 'function') this.onValueChange();
 	}
 	getValue() {
 		if (!this.thisElem) return null;
+		if (this.thisElem.type === 'checkbox') return this.thisElem.checked;
 		if (this.valueSource === UIValueSource.MULTIVALUE || this.valueSource === UIValueSource.MULTIINNERTEXT) {
 			let newVal = [];
 			for (const elem of this.thisElem) {
@@ -1242,8 +1252,8 @@ class gtUIBinding {
 					break;
 				}
 			}
-			console.log("getValue: ")
-			console.log(newVal);
+			//console.log("getValue: ")
+			//console.log(newVal);
 			return newVal;
 		}
 		switch (this.valueSource) {
@@ -1263,6 +1273,7 @@ class gtUIBinding {
 		//console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue} :: obj: `+this.owner);
 		if (newValue === this.lastValue) return;
 		this.setValue(newValue);
+		if (this.owner) if (typeof this.owner.onUpdateValue === 'function') this.owner.onUpdateValue(this, newValue);
 	}
 	showHide(isShowing) {
 		if (!this.thisElem) return;
@@ -1322,13 +1333,13 @@ class gtConfigManager {
 		this.presets = JSON.parse(localStorage.getItem('gtPresets'));
 		if (!this.presets) this.presets = [];//DefaultPresets; // DefaultPresets is not returning empty array when it's supposed to.
 		// init button templates
-		console.log(this.presets);
+		//console.log(this.presets);
 		for (const item of this.presetUI) {
 			item.remove();
 		};
 		this.presetUI = [];
 		for (let i = 0; i < this.presets.length; i++) {
-			console.log(this.presets.length);
+			//console.log(this.presets.length);
 			let currentPresetUIBinding = new gtUIBinding(
 				this,
 				UIBindingTypeValueSource.INNERTEXT,
@@ -1340,7 +1351,7 @@ class gtConfigManager {
 				ValidationFunction.NONE,
 				"game_presets"
 			);
-			console.log(this.presets[i].universal.gameName);
+			//console.log(this.presets[i].universal.gameName);
 			currentPresetUIBinding.thisElem.addEventListener('click', () => this.presetClick(i, currentPresetUIBinding.thisElem));
 			this.presetUI.push(currentPresetUIBinding);
 		};
@@ -1598,9 +1609,23 @@ class gmTDM extends gtModule {
 		super(owner);
 	}
 	configUI = {
+		pointsPerSpawn: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_points_per_spawn",
+				selfID: 'points_per_spawn',
+				displayName: 'Points Per Spawn',
+				value: 1,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.UINT,
+			'gamemode_typespecific',
+		),
 	};
 	gameUI = {
-
+		//SHOW A ROLLING RESPAWN TIMER!
+		//SHOW A COUNT OF HOW MANY ARE ALLOWED TO SPAWN!
 	};
 	gameState = {
 		
@@ -1620,13 +1645,26 @@ class gmKOTH extends gtModule {
 				selfID: 'starting_team',
 				displayName: 'Starting Team',
 				value: "None",
-				options: getValuesAsArray(Team).push("None"),
+				options: ["None"].concat(getValuesAsArray(Team)),
 			},
 			UIBindingTypeTemplate.SELECT,
 			ValidationFunction.NONE,
 			'gamemode_typespecific',
 		),
-		//usableByTeams: new gtUIBinding(),
+		usableByTeams: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_usable_by_teams",
+				selfID: 'usable_by_teams',
+				displayName: 'Usable by Teams',
+				value: "Any",
+				options: ["Any"].concat(getValuesAsArray(Team)),
+			},
+			UIBindingTypeTemplate.SELECT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
 		timeToCap: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
@@ -1634,16 +1672,64 @@ class gmKOTH extends gtModule {
 				containerID: "c_time_to_cap",
 				selfID: 'time_to_cap',
 				displayName: 'Time to Capture',
-				value: 5,
+				value: 3,
 			},
 			UIBindingTypeTemplate.TIMESS,
 			ValidationFunction.UINT,
 			'gamemode_typespecific',
 		),
-		//canOnlyCapOnce: new gtUIBinding(),
-		//neutralizeBeforeCap: new gtUIBinding(),
-		//pointsOnCap: new gtUIBinding(),
-		//pointsOnOwnershipPerSecond:  new gtUIBinding(),
+		canOnlyCapOnce: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_can_only_cap_once",
+				selfID: 'can_only_cap_once',
+				displayName: 'Can Only Capture Once',
+				value: false,
+			},
+			UIBindingTypeTemplate.BOOL,
+			ValidationFunction.BOOL,
+			'gamemode_typespecific',
+		),
+		neutralizeBeforeCap: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_neutralize_before_cap",
+				selfID: 'neutralize_before_cap',
+				displayName: 'Neutralize Before Capture',
+				value: true,
+			},
+			UIBindingTypeTemplate.BOOL,
+			ValidationFunction.BOOL,
+			'gamemode_typespecific',
+		),
+		pointsForCap: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_points_for_cap",
+				selfID: 'points_for_cap',
+				displayName: 'Points for Capture',
+				value: 5,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.UINT,
+			'gamemode_typespecific',
+		),
+		pointsOnOwnershipPerSecond:  new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_points_on_ownership",
+				selfID: 'points_on_ownership',
+				displayName: 'Points on Ownership',
+				value: 1,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.UINT,
+			'gamemode_typespecific',
+		),
 
 	};
 	gameUI = {
@@ -1659,7 +1745,27 @@ class gmDisarm extends gtModule {
 		super(owner);
 	}
 	configUI = {
-		tempName:"disarm"
+		usableByTeams: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_usable_by_teams",
+				selfID: 'usable_by_teams',
+				displayName: 'Usable by Teams',
+				value: "Any",
+				options: ["Any"].concat(getValuesAsArray(Team)),
+			},
+			UIBindingTypeTemplate.SELECT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		//timeToArm: new gtUIBinding(),
+		//timeArmed: new gtUIBinding(),
+		//timeToDisarm: new gtUIBinding(),
+		//pointsForArming: new gtUIBinding(),
+		//pointsForDet: new gtUIBinding(),
+		//pointsForDisarm: new gtUIBinding(),
+		//switchFromGameTimer: new gtUIBinding(),
 	};
 	gameUI = {
 
