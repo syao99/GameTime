@@ -1195,7 +1195,6 @@ class gtUIBinding {
 			}
 			if (!buttonClickHold) this.thisElem.addEventListener('click', this.buttonOnClick);
 		}
-		
 	}
 	setValue(newValue) {
 		this.lastValue = newValue;
@@ -1299,8 +1298,8 @@ class gtUIBinding {
 				elem.remove();
 			}
 		} */
-		this.thisElem.remove();
-		this.containerElem.remove();
+		if (IsValid(this.thisElem)) if(typeof this.thisElem.remove === 'function') this.thisElem.remove();
+		if (IsValid(this.containerElem)) if(typeof this.containerElem.remove === 'function') this.containerElem.remove();
 	}
 }
 
@@ -1372,6 +1371,12 @@ class gtConfigManager {
 	}
 	pastePreset() {
 		console.log('paste preset');
+		//console.log(Clipboard.readText);
+		navigator.clipboard.readText().then(
+			(text) => this.presets.push(JSON.parse(text)),
+		);
+		this.savePreset();
+		this.loadPresets();
 	}
 	editPreset() {
 		//if (this.owner) if (this.owner.gameManager) this.owner.gameManager.setCompleteConfig(this.getCurrentPreset());
@@ -1396,7 +1401,11 @@ class gtConfigManager {
 		this.backToLoad();
 	}
 	copyPreset() {
+		this.savePreset();
 		console.log('copy preset');
+		//console.log(JSON.stringify(this.getCurrentPreset()));
+		const text = JSON.stringify(this.getCurrentPreset());
+		navigator.clipboard.writeText(text);
 	}
 	savePreset() {
 		let config = this.owner.gameManager.getCompleteConfig();
@@ -1480,9 +1489,6 @@ class gtGameManager {
 	setCompleteConfig(config) {
 		setObjData(config.universal, this.universal.configUI); //should automatically set this.gametypeSpecific properly.
 		setObjData(config.gametypeSpecific, this.gametypeSpecific.configUI);
-		//setObjData(universal and gametypespecific obj's);
-		// set this.gametypeSpecific based on objective type defined in this.universal.
-		// reverse extract obj, populate *.configUI with *.config values retrieved from current preset being loaded.
 	}
 	resetConfigUI() {
 		resetObjData(this.universal.configUI);
@@ -1496,10 +1502,12 @@ class gtModule {
 	}
 	// objects
 	onUpdateValue() { if (this.owner) if (this.owner.owner) if (this.owner.owner.configManager) if (typeof this.owner.owner.configManager.onUpdateValue === 'function') this.owner.owner.configManager.onUpdateValue() }
+	config = {}; //empty, populate by function
 	configUI = {};
 	gameUI = {};
 	gameState;
 	clearConfigUI() { for (let binding in this.configUI) if (typeof binding.remove === 'function') binding.remove(); }
+
 }
 
 class gmUniversal extends gtModule {
@@ -1507,13 +1515,6 @@ class gmUniversal extends gtModule {
 		super(owner);
 	}
 	configUI = {
-		//test: new gtUIBindingOld(this, );
-		/* gameName: new gtConfigProp(this, 'Game Name', EntryType.STRING, 'New Game', null, null, null),
-		gameType: new gtConfigProp(this, 'Game Type', EntryType.SELECT, ObjectiveType.NONE, null, null, null),
-		countdown: new gtConfigProp(this, 'Countdown', EntryType.TIMEMMSS, 5000, 0, -1, null),
-		timeLimit: new gtConfigProp(this, 'Time Limit', EntryType.TIMEHHMMSS, 600000, 0, -1, null),
-		scoreLimit: new gtConfigProp(this, 'Score Limit', EntryType.RANGEDINT, 10, 0, -1, null),
-		teams: new gtConfigProp(this, 'Teams', EntryType.Team, [Team.RED, Team.BLUE], null, null, null), */
 		gameName: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
@@ -1759,13 +1760,97 @@ class gmDisarm extends gtModule {
 			ValidationFunction.NONE,
 			'gamemode_typespecific',
 		),
-		//timeToArm: new gtUIBinding(),
-		//timeArmed: new gtUIBinding(),
-		//timeToDisarm: new gtUIBinding(),
-		//pointsForArming: new gtUIBinding(),
-		//pointsForDet: new gtUIBinding(),
-		//pointsForDisarm: new gtUIBinding(),
-		//switchFromGameTimer: new gtUIBinding(),
+		timeToArm: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_time_to_arm",
+				selfID: 'time_to_arm',
+				displayName: 'Time to Arm',
+				value: 5,
+			},
+			UIBindingTypeTemplate.TIMESS,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		timeToTick: new gtUIBinding(//bad, fix
+			this,
+			UIValueSource.MULTIVALUE,
+			{
+				containerID: "c_time_to_tick",
+				selfID: 'time_to_tick',
+				displayName: 'Time to Tick',
+				value: [1,0],
+			},
+			UIBindingTypeTemplate.TIMEMMSS,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		timeToDisarm: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_time_to_disarm",
+				selfID: 'time_to_disarm',
+				displayName: 'Time to Disarm',
+				value: 5,
+			},
+			UIBindingTypeTemplate.TIMESS,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		pointsForArming: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_points_for_arming",
+				selfID: 'points_for_arming',
+				displayName: 'Points For Arming',
+				value: 5,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		pointsForDet: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_points_for_det",
+				selfID: 'points_for_det',
+				displayName: 'Points For Detonation',
+				value: 100,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		pointsForDisarm: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_points_for_disarm",
+				selfID: 'points_for_disarm',
+				displayName: 'Points For Disarm',
+				value: 100,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		switchFromGameTimer: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_switch_from_game_timer",
+				selfID: 'switch_from_game_timer',
+				displayName: 'Switch from Game Timer on Armed',
+				value: true,
+			},
+			UIBindingTypeTemplate.BOOL,
+			ValidationFunction.BOOL,
+			'gamemode_typespecific',
+		),
 	};
 	gameUI = {
 
@@ -1780,7 +1865,45 @@ class gm3T extends gtModule {
 		super(owner);
 	}
 	configUI = {
-		tempName:"ttt"
+		totalPlayers: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_total_players",
+				selfID: 'total_players',
+				displayName: 'Total Players',
+				value: 10,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		sheriffCount: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_sheriff_count",
+				selfID: 'sheriff_count',
+				displayName: 'Sheriff Count',
+				value: 1,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
+		traitorCount: new gtUIBinding(
+			this,
+			UIValueSource.VALUE,
+			{
+				containerID: "c_traitor_count",
+				selfID: 'traitor_count',
+				displayName: 'Traitor Count',
+				value: 2,
+			},
+			UIBindingTypeTemplate.RANGEDINT,
+			ValidationFunction.NONE,
+			'gamemode_typespecific',
+		),
 	};
 	gameUI = {
 
