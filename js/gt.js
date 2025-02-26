@@ -1268,7 +1268,7 @@ class gtUIBinding {
 		}
 	}
 	tryUpdate() {
-		const newValue = this.validate(this.getValue(), this.lastValue);
+		const newValue = this.getValue();//this.validate(this.getValue(), this.lastValue);
 		//console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue} :: obj: `+this.owner);
 		if (newValue === this.lastValue) return;
 		this.setValue(newValue);
@@ -1370,13 +1370,14 @@ class gtConfigManager {
 		SetPage(AppPage.CONFIG);
 	}
 	pastePreset() {
-		console.log('paste preset');
-		//console.log(Clipboard.readText);
+		this.cancelTimeout();
+		console.log('paste preset');		
 		navigator.clipboard.readText().then(
-			(text) => this.presets.push(JSON.parse(text)),
-		);
-		this.savePreset();
-		this.loadPresets();
+			(text) => {
+				this.presets.push(JSON.parse(text));
+				this.savePreset(false);
+				this.loadPresets();
+			});
 	}
 	editPreset() {
 		//if (this.owner) if (this.owner.gameManager) this.owner.gameManager.setCompleteConfig(this.getCurrentPreset());
@@ -1401,16 +1402,19 @@ class gtConfigManager {
 		this.backToLoad();
 	}
 	copyPreset() {
+		this.cancelTimeout();
 		this.savePreset();
 		console.log('copy preset');
 		//console.log(JSON.stringify(this.getCurrentPreset()));
 		const text = JSON.stringify(this.getCurrentPreset());
 		navigator.clipboard.writeText(text);
 	}
-	savePreset() {
-		let config = this.owner.gameManager.getCompleteConfig();
-		if (this.currentPresetIndex in this.presets) this.setCurrentPreset(config);
-		else this.presets.push(config);
+	savePreset(useCurrent = true) {
+		if (useCurrent) {
+			let config = this.owner.gameManager.getCompleteConfig();
+			if (this.currentPresetIndex in this.presets) this.setCurrentPreset(config);
+			else this.presets.push(config);
+		}
 		localStorage.setItem('gtPresets', JSON.stringify(this.presets));
 	}
 	deletePreset() {
