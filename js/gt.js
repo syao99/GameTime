@@ -4,15 +4,14 @@ contents:
 01 enums & globals
 02 base framework classes
 03 specific framework classes
-04 state objects
-05 statics
-06 app
+04 implemented classes & data/state
+05 app
 */
 
 // 00 overloads, shortcuts, helpers, statics
 HTMLElement.prototype.show = function() { this.classList.remove('hide'); }
 HTMLElement.prototype.hide = function() { this.classList.add('hide'); }
-if (!('contains' in String.prototype)) {
+if (!('contains' in String.prototype)) { // String.contains() function
 	String.prototype.contains = function(str, startIndex = 0) {
 		return ''.indexOf.call(this, str, startIndex) !== -1;
 	};
@@ -157,7 +156,6 @@ resetObjData = (destination) => {
 getKeyByValue = (object, value) => {
 	return Object.keys(object).find(key => object[key] === value);
 }
-
 
 // 01 enums & globals
 
@@ -425,40 +423,6 @@ SetPage = (page) => {
 
 // 02 base framework classes
 
-// Assuming GTBaseObject has been defined and includes a proper remove() method.
-/* class deprecated_gtBaseObject {
-	constructor(owner, subObjects = new Map()) {
-		this.owner = owner;
-		this.subObjects = subObjects;
-		this.isReleased = false; // To prevent duplicate release calls.
-	}
-	remove() {
-		if (this.isReleased) return;
-		this.isReleased = true;
-		// Recursively release sub-objects.
-		for (let subObj of this.subObjects.values()) {
-			if (typeof subObj.remove === 'function') {
-				subObj.remove();
-			}
-		}
-		this.subObjects.clear();
-		this.owner = null;
-	}
-	getSubObject(name) {
-		return this.subObjects.get(name);
-	}
-	setSubObject(name, obj) {
-		// If an object exists with that name, release it first.
-		const existing = this.getSubObject(name);
-		if (existing && typeof existing.remove === 'function') {
-			existing.remove();
-		}
-		this.subObjects.set(name, obj);
-	}
-	getOwner() { return this.owner; }
-} */
-
-	
 class gtTickable {
 	constructor(
 		owner,
@@ -559,141 +523,7 @@ class gtTimer extends gtTickable {
 		this.reset();
 	}
 }
-
-/* class gtUIBindingOld {
-	constructor(
-		owner,
-		initValue = '0',
-		bindingType = UIValueSyncType.VALUE,
-		// The default template now takes (newValue, selfID) as arguments.
-		template = (params) => `<div id='${params.selfID}'>${params.displayName} <input type='text' id='${params.selfID}+_input' value='${params.newValue}' /></div>`,
-		validate = (newValue, oldValue) => newValue,
-		templateParams,
-		buttonClickHold = -1,
-		buttonOnClick = () => {}
-	) {
-		this.owner = owner;
-		this.initValue = initValue;
-		this.bindingType = bindingType;
-		this.template = template;
-		this.validate = validate;
-		this.templateParams = templateParams || {newValue: this.initValue, hostID: 'ins-target', selfID: 'bind-elem', displayName: 'Field'};
-		this.buttonOnClick = buttonOnClick;
-		//this.displayName = displayName;
-
-		this.hostElem = undefined;
-		this.thisElem = undefined;
-
-		this.lastValue = this.initValue;
-		this.listener = () => { this.tryUpdate(); };
-		this.hostElem = $(`#${this.templateParams.hostID}`);
-		if (this.hostElem) {
-			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
-			this.thisElem = $(`#${this.templateParams.selfID}`);
-			if (this.bindingType === UIValueSyncType.VALUE && this.thisElem) {
-				this.thisElem.addEventListener('change', this.listener);
-			}
-			if (buttonClickHold === 0)
-				this.thisElem.addEventListener('click', this.buttonOnClick);
-		}
-	}
-	setValue(newValue) {
-		this.lastValue = newValue;
-		if (!this.thisElem) return;
-		this.templateParams.newValue = newValue;
-		//this.thisElem.outerHTML = this.template(this.templateParams);
-		//return;
-		switch (this.bindingType) {
-		case UIValueSyncType.INNERTEXT:
-			this.thisElem.innerText = newValue;
-		break;
-		case UIValueSyncType.VALUE:
-			this.thisElem.value = newValue;
-		break;
-		default:
-		break;
-		}
-	}
-	getValue() {
-		if (!this.thisElem) return null;
-		switch (this.bindingType) {
-		case UIValueSyncType.INNERTEXT:
-			return this.thisElem.innerText;
-		//break;
-		case UIValueSyncType.VALUE:
-			return this.thisElem.value;
-		//break;
-		default:
-			return null;
-		//break;
-		}
-	}
-	tryUpdate() {
-		const newValue = this.validate(this.getValue(), this.lastValue);
-		console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue}`);
-		if (newValue === this.lastValue) return;
-		this.setValue(newValue);
-		if (this.owner && typeof this.owner.onUpdateValue === 'function') {
-			this.owner.onUpdateValue(this, newValue);
-		}
-	}
-	showHide(isShowing) {
-		if (!this.thisElem) return;
-		if (isShowing) {
-			this.thisElem.classList.add('hide');
-		} else {
-			this.thisElem.classList.remove('hide');
-		}
-	}
-	remove() {
-		if (this.thisElem) {
-			this.thisElem.removeEventListener('change', this.listener);
-			this.thisElem.remove();
-		}
-		super.remove();
-	}
-} */
-	
-/* class gtConfigProp {
-	// A wrapper for setting up UIBinding form DOM elements.
-	constructor(
-		owner,
-		displayName,
-		type,
-		defaultValue,
-		valMin,
-		valMax,
-		options, // For radio or select
-		templateParams
-	) {
-		this.owner = owner;
-		this.displayName = displayName;
-		this.type = type;
-		this.defaultValue = defaultValue;
-		this.valMin = valMin;
-		this.valMax = valMax;
-		this.options = options;
-		this.templateParams = templateParams;
-		this.configBinding = new gtUIBinding(
-			this,
-			defaultValue,
-			ConfigPropTypeTemplate[type],
-			ValidationType[type],
-			templateParams
-		);
-	}
-	getValue() {
-		
-	}
-	onUpdateValue(binding, newValue) {
-		
-	}
-} */
-
-
 // todo: impl config property subclasses for each EntryType.
-
-
 /* class deprecated_gtRunTimer {
 	constructor(
 		isCountingDown = true,
@@ -782,7 +612,6 @@ class gtTimer extends gtTickable {
 		this.Play();
 	}
 } */
-
 /*class gtRunTimer {
 	constructor(
 		name = 'timer',
@@ -838,8 +667,6 @@ class gtTimer extends gtTickable {
 	}
 };*/
 
-// 03 specific framework classes
-
 /*
 todo: impl game state classes: game state, team state, objective state subclasses for each ObjectiveType. each has their own UI bindings.
 re-impl some existing code such as gtTeamState, as a GTBaseObject instead.
@@ -876,265 +703,6 @@ separate game state console with progress bar? or not...
 finish this shit: bottom-up, or top-down, don't give a fuck
 
 */
-
-/* class gtGameContainer extends gtBaseObject {
-	constructor(
-		owner,
-		subObjects = new Map([
-			['GameState', new gtGameState()],
-			['TeamState', new gtTeamState()],
-			['ObjectiveState', new gtObjectiveState()],
-		]),
-	) {
-		super(owner, subObjects);
-	}
-	play() {}
-	pause() {}
-	stop() {}
-} */
-
-/* class gtGameState {
-	constructor(
-		owner,
-	) {
-		this.owner = owner;
-	}
-	
-	//config: game name, type, countdown, time limit, score limit, teams
-	//game: 
-	
-} */
-
-/* class gtTeamState {
-	constructor(
-		owner,
-	) {
-		this.owner = owner;
-	}
-}
-
-class gtObjectiveState {
-	constructor(
-		owner,
-	) {
-		this.owner = owner;
-	}
-}
-
-class gtGameModule extends gtBaseObject {
-
-} */
-
-
-
-// 03b old
-
-/* class gtAction extends gtBaseObject {
-	constructor(
-		owner,
-		subObjects = new Map(),
-		displayName = 'Action',
-		allowedTeams = [Team.ANY],
-		trigger = TriggerType.START,
-		actionEffect = ActionEffect.INCREMENTSCORE,
-		customEvent = () => {}
-	) {
-		super(owner, subObjects);
-		this.displayName = displayName;
-		this.allowedTeams = allowedTeams;
-		this.trigger = trigger;
-		this.actionEffect = actionEffect;
-		this.customEvent = customEvent;
-	}
-	getGameHTML() {
-		return '<p>gtAction</p>';
-	}
-};
-
-class gtTimerSpec extends gtBaseObject {
-	constructor(
-		owner,
-		subObjects = new Map(),
-		displayName = 'Game Timer',
-		duration = '600000',
-		trigger = TriggerType.START,
-		useFineUpdate = false,
-		isCountingDown = true,
-		assignedToTeams = [Team.ANY],
-	) {
-		super(owner, subObjects);
-		this.displayName = displayName;
-		this.duration = duration;
-		this.trigger = trigger;
-		this.useFineUpdate = useFineUpdate;
-		this.isCountingDown = isCountingDown;
-		this.assignedToTeams = assignedToTeams;
-	}
-};
-
-
-
-class gtGameComponent extends gtBaseObject {
-	constructor(
-		owner,
-		subObjects = new Map(),
-		displayName = 'Game Component',
-		configProps = new Map(),// new Map(['', new gtEntry()]),
-		values = new Map(),// new Map(['', null]),
-		actions = new Map(),
-		timers = new Map(),
-	) {
-		super(owner, subObjects);
-		this.displayName = displayName; // string
-		this.configProps = configProps; // map string/gtEntry
-		this.values = values; // map string/any
-		this.timers = timers; // map string/gtTimer
-		this.actions = actions; // map string/gtAction
-		this.updateValues();
-	}
-	updateValues() {
-		for (const [key, value] of this.configProps) {
-			this.values.set(key, value.defaultValue);
-		}
-	};
-	initForm() {};
-};
-
-class gcUniversal extends gtGameComponent {
-	constructor(
-		owner,
-		subObjects = new Map(),
-		displayName = 'Universal Game Options',
-		configProps = new Map([
-			['gameName', new gtConfigProp(this, new Map(), 'Game Name', EntryType.STRING, true, 'New Game', null, null, null)],
-			['gameType', new gtConfigProp(this, new Map(), 'Game Type', EntryType.SELECT, true, ObjectiveType.NONE, null, null, null)],
-			['countdown', new gtConfigProp(this, new Map(), 'Countdown', EntryType.TIMEMMSS, false, 5000, 0, -1, null)],
-			['timeLimit', new gtConfigProp(this, new Map(), 'Time Limit', EntryType.TIMEHHMMSS, false, 600000, 0, -1, null)],
-			['scoreLimit', new gtConfigProp(this, new Map(), 'Score Limit', EntryType.RANGEDINT, false, 10, 0, -1, null)],
-			['teams', new gtConfigProp(this, new Map(), 'Teams', EntryType.Team, true, [Team.RED, Team.BLUE], null, null, null)]
-		]),
-		values,
-		actions = new Map([
-			// ['Action', new gtAction()]
-		]),
-		timers = new Map([
-			['Game Timer', new gtTimerSpec(600000, TriggerType.START, false, true)]
-		]),
-	) {
-		super(owner, subObjects, displayName, configProps, values, actions, timers);
-	}
-	gameTypeUpdated(newGameType) {
-		this.owner.setGameType(newGameType);
-	}
-};
-
-class gcTDM extends gtGameComponent {
-	constructor(
-		owner,
-		subObjects = new Map(),
-		displayName = 'Team Deathmatch',
-		configProps = new Map(),
-		values,
-		actions = new Map([
-			['respawn', new gtAction('Respawn', [Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log('Respawn'); })],
-		]),
-		timers = new Map(),
-	) {
-		super(owner, subObjects, displayName, configProps, values, actions, timers);
-	}
-}
-
-class gcHillPost extends gtGameComponent {
-	constructor(
-		owner,
-		subObjects = new Map(),
-		displayName = 'King of the Hill / Outpost',
-		configProps = new Map([
-			['capTimeLimit', new gtConfigProp(this, new Map(), 'Captured Time Limit', EntryType.TIMEMMSS, 600000, 0, -1, null)],
-			['timeToCap', new gtConfigProp(this, new Map(), 'Time to Capture', EntryType.TIMESS, 5000, 0, -1, null)],
-			['usableByTeams', new gtConfigProp(this, new Map(), 'Usable by Teams', [Team.ANY], null, null, null)],
-			['startingTeam', new gtConfigProp(this, new Map(), 'Starting Team', Team.NONE, null, null, null)],
-			['canOnlyCapOnce', new gtConfigProp(this, new Map(), 'Can Only Capture Once', false, null, null, null)],
-			['neutralizeBeforeCap', new gtConfigProp(this, new Map(), 'Neutralize Before Capture', true, null, null, null)],
-			['rewardOnCap', new gtConfigProp(this, new Map(), 'Reward on Capture', 10, null, null, null)],
-			['rewardOnOwnershipPerSecond', new gtConfigProp(this, new Map(), 'Reward for Ownership Per Second', 1, null, null, null)],
-			['enableSpawnCounting', new gtConfigProp(this, new Map(), 'Enable Spawn Counting', true, null, null, null)],
-			['spawnCost', new gtConfigProp(this, new Map(), 'Cost to Spawn', 1, null, null, null)]
-		]),
-		values,
-		actions = new Map([
-			['capHill', new gtAction('Capture Hill', [Team.ANY], TriggerType.ENDACTIONSUCCESS, ActionEffect.DECREMENTSCORE, () => { console.log('Respawn'); })],
-		]),
-		timers = new Map(),
-	) {
-		super(owner, subObjects, displayName, configProps, values, actions, timers);
-	}
-}; */
-
-// 04 state objects
-
-// 05 statics
-
-/* class confirmAction {
-	constructor(divID = 'confirm_dialog') {
-		this.btnElem = $(`#${divID}`);
-	}
-	template = () => `
-		<div id='confirm_dialog'>
-			<p>Are You Sure? Hold to confirm.</p>
-			<button class='confirm-btn'><i class='fa fa-close'></i></button>
-			<button class='cancel-btn'><i class='fa fa-check'></i></button>
-		</div>
-	`;
-	currentCaller;
-	open(caller) {
-		if (typeof caller === 'object') {
-			currentCaller = caller;
-		}
-	}
-	confirm() {
-		caller.dialogConfirm(query);
-	}
-	cancel() {
-
-	}
-} */
-
-/* class gtLoadStatics {
-	onCreateNewPreset() {}
-	onPastePreset() {}
-	onLoadPreset(presetID) {}
-	onNewPreset() {}
-};
-class gtConfigStatics {
-	onBackToLoad() {}
-	onCopyPreset() {}
-	onDeletePreset() {}
-	onSavePreset() {}
-	onPlay() { app.gameContainer.play(); }
-};
-class gtGameStatics {
-	onPause() {}
-	onStop() {}
-	onBack() {}
-}; */
-
-// 06 app
-
-/* class gtApp extends gtBaseObject {
-	constructor(
-		owner,
-		subObjects = new Map([
-			['gameContainer', new gtGameContainer()]
-		]),
-	) {
-		super(owner, subObjects);
-	}
-	static run() {
-		let test = new gtUIBinding();
-	};
-}; */
-
 class gtUIBinding {
 	constructor(
 		owner,
@@ -1303,6 +871,8 @@ class gtUIBinding {
 	}
 }
 
+// 03 specific framework classes
+
 class gtConfigManager {
 	constructor(owner) {
 		this.owner = owner;
@@ -1457,38 +1027,6 @@ class gtGameManager {
 		//console.log(this.gametypeSpecific);
 		//console.log(ObjectiveTypeClass[type](this));
 	}
-	/* configUI = { // UI bindings corresponding to form. probably move this to gtConfigManager. should map perfectly to config object which holds the actual values. uses ConfigProp
-		universal: { // map these directly to classes?
-			// new gtConfigProp() 1, new gtConfigProp() 2, etc.
-		},
-		gametypeSpecific: {
-
-		}
-	}
-	config = { // actual config data, need a good way for config manager to access and modify this. might be able to class it. serializes directly into JSON preset for local saves and copy/paste preset, using JSON.stringify() and JSON.parse(). do NOT use Map([[],[]]) without a special conversion to/from key/value pairs first!
-		universal: {
-
-		},
-		gametypeSpecific: {
-
-		}
-	}
-	gameUI = {
-		universal: {
-
-		},
-		gametypeSpecific: {
-
-		}
-	}
-	gameState = { // state data diverges from config data. references config data for read-only params and setup, i.e. team instancing.
-		universal: {
-
-		},
-		gametypeSpecific: {
-
-		}
-	} */
 	getCompleteConfig() { return { universal: extractObj(this.universal.configUI), gametypeSpecific: extractObj(this.gametypeSpecific.configUI) } };
 	setCompleteConfig(config) {
 		setObjData(config.universal, this.universal.configUI); //should automatically set this.gametypeSpecific properly.
@@ -1513,6 +1051,8 @@ class gtModule {
 	clearConfigUI() { for (let binding in this.configUI) if (typeof binding.remove === 'function') binding.remove(); }
 
 }
+
+// 04 implemented classes & data/state
 
 class gmUniversal extends gtModule {
 	constructor(owner) {
@@ -1934,6 +1474,8 @@ class gmTemplate extends gtModule {
 
 //etc.
 
+// 05 app
+
 class gtApp {
 	configManager;
 	gameManager;
@@ -1951,36 +1493,4 @@ class gtApp {
 
 let app = new gtApp();
 
-/* class pageContainer {
-
-}
-
-let app = {
-	load: {
-		setPage: () => $('#load').classList.add();
-	}
-	config: {
-
-	}
-	game: {
-
-	}
-} */
-
 document.addEventListener('DOMContentLoaded', app.init());
-
-//
-
-
-/*
-
-init gamestatics, gamestate
-config mode updates: config UI, relevant portions of gamestate. alter UI on: objective type change, team setup change, load preset, save preset, delete preset
-start game updates: all gamestate vals, UI bindings (especially actions), starts timers
-
-todo:
-figure out how to get gtRunTimer to exec self contained, i.e. only have to call play/pause/stop etc.
-identify object hierarchy, if referencing owner is necessary.
-identify how to bind UI to gamestate.
-
-*/
