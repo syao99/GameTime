@@ -162,8 +162,8 @@ getKeyByValue = (object, value) => {
 const Team = Object.freeze({
 	RED: 'Red',
 	BLUE: 'Blue',
-	GREEN: 'Green',
-	YELLOW: 'Yellow',
+	/* GREEN: 'Green',
+	YELLOW: 'Yellow', */
 });
 
 const TeamAccessRule = Object.freeze({
@@ -297,7 +297,7 @@ const UIBindingTypeTemplate = Object.freeze({
 		`
 		<div id="${params.containerID}">
 			<h4>${params.displayName}</h4>
-			${params.options.map(option => `<label class='line-item wb wb-switch'>${option}<input type="checkbox" value='${option}' /><span class="wb"></span></label>`).join('')}
+			${params.options.map(option => `<label class='line-item wb wb-switch'>${option}<input type="checkbox" value='${option}' /></label>`).join('')}
 		</div>
 		`,
 	BUTTON: (params) =>
@@ -871,6 +871,8 @@ class gtUIBinding {
 	}
 }
 
+
+
 // 03 specific framework classes
 
 class gtConfigManager {
@@ -1017,6 +1019,13 @@ class gtGameManager {
 	}
 	universal = new gmUniversal(this);
 	gametypeSpecific = new gtModule(this);
+	setConfig(preset) {
+		this.universal.config = preset.universal;
+		this.gametypeSpecific.config = preset.gametypeSpecific;
+	}
+	initPlay() {
+		
+	}
 	updateGametypeSpecific() {
 		let value = this.universal.configUI.gameType.getValue();
 		//console.log(value);
@@ -1044,15 +1053,17 @@ class gtModule {
 	}
 	// objects
 	onUpdateValue() { if (this.owner) if (this.owner.owner) if (this.owner.owner.configManager) if (typeof this.owner.owner.configManager.onUpdateValue === 'function') this.owner.owner.configManager.onUpdateValue() }
-	config = {}; //empty, populate by function
+	config = {}; //empty, populated by gtGameManager.updateConfig()
 	configUI = {};
 	gameUI = {};
 	gameState;
 	clearConfigUI() { for (let binding in this.configUI) if (typeof binding.remove === 'function') binding.remove(); }
-
+	getConfigValue(key) { return this.config[key]; };//return this.configUI[key].getValue();
 }
 
 // 04 implemented classes & data/state
+
+// game element or game component: 
 
 class gmUniversal extends gtModule {
 	constructor(owner) {
@@ -1121,7 +1132,7 @@ class gmUniversal extends gtModule {
 				containerID: "c_score_limit",
 				selfID: 'score_limit',
 				displayName: 'Score Limit',
-				value: 10,
+				value: 100,
 			},
 			UIBindingTypeTemplate.RANGEDINT,
 			ValidationFunction.UINT,
@@ -1161,10 +1172,23 @@ class gmTDM extends gtModule {
 				containerID: "c_points_per_spawn",
 				selfID: 'points_per_spawn',
 				displayName: 'Points Per Spawn',
-				value: 1,
+				value: 5,
 			},
 			UIBindingTypeTemplate.RANGEDINT,
 			ValidationFunction.UINT,
+			'gamemode_typespecific',
+		),
+		respawnInterval: new gtUIBinding(
+			this,
+			UIValueSource.MULTIVALUE,
+			{
+				containerID: "c_respawn_interval",
+				selfID: 'respawn_interval',
+				displayName: 'Respawn Interval',
+				value: [0,30],
+			},
+			UIBindingTypeTemplate.TIMEMMSS,
+			ValidationFunction.NONE,
 			'gamemode_typespecific',
 		),
 	};
@@ -1262,7 +1286,7 @@ class gmKOTH extends gtModule {
 			ValidationFunction.UINT,
 			'gamemode_typespecific',
 		),
-		pointsOnOwnershipPerSecond:  new gtUIBinding(
+		pointsOnOwnershipPerSecond: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
 			{
@@ -1350,7 +1374,7 @@ class gmDisarm extends gtModule {
 				containerID: "c_points_for_arming",
 				selfID: 'points_for_arming',
 				displayName: 'Points For Arming',
-				value: 5,
+				value: 25,
 			},
 			UIBindingTypeTemplate.RANGEDINT,
 			ValidationFunction.NONE,
@@ -1363,7 +1387,7 @@ class gmDisarm extends gtModule {
 				containerID: "c_points_for_det",
 				selfID: 'points_for_det',
 				displayName: 'Points For Detonation',
-				value: 100,
+				value: 75,
 			},
 			UIBindingTypeTemplate.RANGEDINT,
 			ValidationFunction.NONE,
@@ -1480,6 +1504,9 @@ class gtApp {
 	configManager;
 	gameManager;
 	goToPlay(){
+		console.log("goto play");
+		this.gameManager.setConfig(this.configManager.getCurrentPreset());
+		this.gameManager.initPlay();
 		SetPage(AppPage.GAME);
 	}
 	play() {}

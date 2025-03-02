@@ -62,7 +62,7 @@
 		<label class="line-item">Countdown <input type="number" id="countdown_mins" min="00" max="59" value="00" step="01" />&nbsp;:&nbsp;<input type="number" id="countdown_secs" min="0" max="59" value="05" step="1" />s</label>
 		<label class="line-item">Time Limit <input type="number" id="timelimit_mins" min="00" max="59" value="10" />m&nbsp;:&nbsp;<input type="number" id="timelimit_secs" min="0" max="59" value="00" />s</label>
 		<label class="line-item">Score Limit <input type="number" id="scorelimit" min="0" max="10000" value="100" />pts</label>
-		<label class="line-item wb wb-switch">Red Team <input type="checkbox" id="scorelimit" value="red" /><span class="wb"></span></label> -->
+		<label class="line-item wb wb-switch">Red Team <input type="checkbox" id="scorelimit" value="red" /></label> -->
 	</section>
 	<section id="gamemode_typespecific">
 	</section>
@@ -72,11 +72,11 @@
 		<label class="line-item">Time To Capture <input type="number" id="hp_time_to_cap" min="0" max="59" value="00" step="01" />s</label>
 		<label class="line-item">Usable By Teams <select id="hp_usable_by_teams" name=""><option value="both">Both</option><option value="red">Red Only</option><option value="blue">Blue Only</option></select></label>
 		<label class="line-item">Starting Team <select id="hp_starting_team" name=""><option value="both">None</option><option value="red">Red</option><option value="blue">Blue</option></select></label>
-		<label class="line-item wb wb-switch">Can Only Capture Once <input type="checkbox" id="hp_cap_only_once" /><span class="wb"></span></label>
-		<label class="line-item wb wb-switch">Neutralize Before Capture <input type="checkbox" id="hp_neutralize_before_cap" checked /><span class="wb"></span></label>
+		<label class="line-item wb wb-switch">Can Only Capture Once <input type="checkbox" id="hp_cap_only_once" /></label>
+		<label class="line-item wb wb-switch">Neutralize Before Capture <input type="checkbox" id="hp_neutralize_before_cap" checked /></label>
 		<label class="line-item">Reward For Capture <input type="number" id="hp_reward_cap" min="0" value="10" />pts</label>
 		<label class="line-item">Reward For Ownership Per Second <input type="number" id="hp_reward_own" min="0" value="1" />pts/s</label>
-		<label class="line-item wb wb-switch">Allow Spawning <input type="checkbox" id="hp_allow_spawning" checked /><span class="wb"></span></label>
+		<label class="line-item wb wb-switch">Allow Spawning <input type="checkbox" id="hp_allow_spawning" checked /></label>
 		<label class="line-item">Cost To Spawn <input type="number" id="hp_spawn_cost" min="0" value="1" />pts</label>
 	</section>
 	<section id="gamemode_disarm">
@@ -86,7 +86,7 @@
 		<label class="line-item">Points For Arming <input type="number" id="da_pts_arm" min="0" value="50" />pts</label>
 		<label class="line-item">Points For Disarming <input type="number" id="da_pts_disarm" min="0" value="100" />pts</label>
 		<label class="line-item">Points For Demolition <input type="number" id="da_pts_demo" min="0" value="50" />pts</label>
-		<label class="line-item wb wb-switch">Arming Overrides Game Timer <input type="checkbox" id="da_override_gametimer" checked /><span class="wb"></span></label>
+		<label class="line-item wb wb-switch">Arming Overrides Game Timer <input type="checkbox" id="da_override_gametimer" checked /></label>
 	</section>
 	<section id="gamemode_3t">
 		<h4>Trouble in Traitor Town</h4>
@@ -99,7 +99,10 @@
 <main id="game">
 	<h1>{{ gameMode }}</h1>
 	<section id="game_controls">
-		<button id="btn_back_from_game"><i class="fa fa-chevron-left"></i>Back</button>
+		<button id="btn_back_from_game"><i class="fa fa-chevron-left"></i> Back</button>
+		<button id="btn_start_pause"><i class="fa fa-play"></i> Start Game</button>
+		<button id="btn_stop"><i class="fa fa-stop"></i> Stop Game</button>
+		<button id="btn_audio"><i class="fa fa-volume-up"></i> Sound Enabled</button>
 	</section>
 	
 	<div id="gameplay_universal1">

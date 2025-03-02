@@ -7,7 +7,7 @@
 	--color-elem1: #D3E1EB;
 	--color-bg2: #072237;
 	--color-elem2: #8BA5B9;
-	--color-bg3: #2d1b33;
+	--color-bg3: #2c4b63;
 	--color-elem3: #ccb3d3;
 	--anim-time: 0.2s;
 
@@ -50,12 +50,16 @@ ul li {
 	display: block !important;
 }
 
-input, select, button, textarea, span .wb {
+input, select, button, textarea, .wb input {
 	background-color: var(--color-bg2);
 	color: var(--color-elem1);
 	border: 0 none;
 	padding: 1rex;
 	cursor: pointer;
+}
+
+.wb input:checked {
+	background-color: var(--color-bg3);
 }
 
 button:hover {
