@@ -28,6 +28,14 @@ body, p {
 	font-family: SourceSansPro, sans-serif;
 }
 
+a {
+	color: var(--color-elem3);
+}
+
+a:visited {
+	color: var(--color-elem2);
+}
+
 h1, h2, h3, h4, h5, h6, .prog-meter {
 	font-family: Lato, serif;
 	color: var(--color-elem1);

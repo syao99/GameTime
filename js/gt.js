@@ -372,9 +372,9 @@ const ActionInstancing = Object.freeze({
 	BYTEAM: 'ByTeam'
 });
 
-const TimerState = Object.freeze({
+const GameState = Object.freeze({
 	STOPPED: 'Stopped',
-	RUNNING: 'Running',
+	PLAYING: 'Playing',
 	PAUSED: 'Paused',
 });
 
@@ -885,7 +885,6 @@ class gtConfigManager {
 		//elemByID('btn_edit_preset').addEventListener('click', () => this.editPreset());
 		elemByID('btn_play').addEventListener('click', () => this.goToPlay());
 		elemByID('btn_back_from_config').addEventListener('click', () => this.backFromConfig());
-		elemByID('btn_back_from_game').addEventListener('click', () => this.backFromGame());
 		elemByID('btn_copy_preset').addEventListener('click', () => this.copyPreset());
 		elemByID('btn_del_preset').addEventListener('click', () => this.deletePreset());
 		//elemByID('btn_save_preset').addEventListener('click', () => this.savePreset());
@@ -970,9 +969,9 @@ class gtConfigManager {
 		this.savePreset();
 		this.backToLoad();
 	}
-	backFromGame() {
+	/* backFromGame() {
 		this.backToLoad();
-	}
+	} */
 	copyPreset() {
 		this.cancelTimeout();
 		this.savePreset();
@@ -1016,6 +1015,9 @@ class gtConfigManager {
 class gtGameManager {
 	constructor(owner) {
 		this.owner = owner;
+		elemByID('btn_back_from_game').addEventListener('click', () => this.backFromGame());
+		elemByID('btn_start_pause').addEventListener('click', () => this.playPause());
+		elemByID('btn_stop').addEventListener('click', () => this.stop());
 	}
 	universal = new gmUniversal(this);
 	gametypeSpecific = new gtModule(this);
@@ -1023,8 +1025,59 @@ class gtGameManager {
 		this.universal.config = preset.universal;
 		this.gametypeSpecific.config = preset.gametypeSpecific;
 	}
+	getConfig() { return this.owner.configManager.getCompleteConfig; }
+	gameState = GameState.STOPPED;
+	playPause() {
+		if (this.gameState != GameState.PLAYING) {
+			this.play();
+		}
+		else {
+			this.pause();
+		}
+	}
+	setPlayBtnIcon(usePause, showText) {
+		const playPauseBtnText = $('#btn_start_pause .editable');
+		const playPauseBtnIcon = $('#btn_start_pause .fa');
+		if (usePause) {
+			playPauseBtnIcon.classList.remove('fa-play');
+			playPauseBtnIcon.classList.add('fa-pause');
+		}
+		else {
+			playPauseBtnIcon.classList.remove('fa-pause');
+			playPauseBtnIcon.classList.add('fa-play');
+		}
+		playPauseBtnText.innerText = showText;
+	}
 	initPlay() {
-		
+		//init before game can play, i.e. data access and such
+		this.universal.onInitPlay();
+		this.gametypeSpecific.onInitPlay();
+		console.log('init play');
+	}
+	play() {
+		this.gameState = GameState.PLAYING;
+		this.setPlayBtnIcon(true, 'Pause');
+		this.universal.onPlay();
+		this.gametypeSpecific.onPlay();
+		console.log('play');
+	}
+	pause() {
+		this.gameState = GameState.PAUSED;
+		this.setPlayBtnIcon(false, 'Resume');
+		this.universal.onPause();
+		this.gametypeSpecific.onPause();
+		console.log('pause');
+	}
+	stop() {
+		this.gameState = GameState.STOPPED;
+		this.setPlayBtnIcon(false, 'Start Game');
+		this.universal.onStop();
+		this.gametypeSpecific.onStop();
+		console.log('stop');
+	}
+	backFromGame() {
+		this.stop();
+		this.owner.configManager.backToLoad();
 	}
 	updateGametypeSpecific() {
 		let value = this.universal.configUI.gameType.getValue();
@@ -1055,10 +1108,27 @@ class gtModule {
 	onUpdateValue() { if (this.owner) if (this.owner.owner) if (this.owner.owner.configManager) if (typeof this.owner.owner.configManager.onUpdateValue === 'function') this.owner.owner.configManager.onUpdateValue() }
 	config = {}; //empty, populated by gtGameManager.updateConfig()
 	configUI = {};
-	gameUI = {};
-	gameState;
+	/* gameUI = {};
+	gameState; */
+	gameComponents = {};
 	clearConfigUI() { for (let binding in this.configUI) if (typeof binding.remove === 'function') binding.remove(); }
 	getConfigValue(key) { return this.config[key]; };//return this.configUI[key].getValue();
+	onInitPlay() { return; };
+	onPlay() { return; };
+	onPause() { return; };
+	onStop() { return; };
+}
+
+class gameComponent {
+	constructor(owner, defaultValue) {
+		this.owner = owner;
+		this.defaultValue = defaultValue;
+	}
+	UIBinding = {};
+	Timer = {};
+	updateValue(newValue) {
+		this.UIBinding.setValue(newValue)
+	};
 }
 
 // 04 implemented classes & data/state
@@ -1152,12 +1222,21 @@ class gmUniversal extends gtModule {
 			'setup_controls',
 		), */
 	};
-	gameState = {
-
+	/* gameState = {
+		score: [0,0],
+		time: 0,
 	};
 	gameUI = {
+		score: new gtUIBinding(
 
-	};
+		),
+		time: new gtUIBinding(
+
+		),
+	}; */
+	gameComponents = [
+
+	];
 }
 
 class gmTDM extends gtModule {
@@ -1184,7 +1263,7 @@ class gmTDM extends gtModule {
 			{
 				containerID: "c_respawn_interval",
 				selfID: 'respawn_interval',
-				displayName: 'Respawn Interval',
+				displayName: 'Rolling Respawn Interval',
 				value: [0,30],
 			},
 			UIBindingTypeTemplate.TIMEMMSS,
@@ -1509,9 +1588,6 @@ class gtApp {
 		this.gameManager.initPlay();
 		SetPage(AppPage.GAME);
 	}
-	play() {}
-	pause() {}
-	stop() {}
 	init() {
 		this.configManager = new gtConfigManager(this);
 		this.gameManager = new gtGameManager(this);
