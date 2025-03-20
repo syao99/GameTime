@@ -113,6 +113,9 @@ formatStringFromTimeArray = (timeArr) => {
 	}
 	return str;
 }
+isButton = (elem) => {
+
+}
 
 // 01 enums & globals
 
@@ -184,7 +187,7 @@ const UIBindingType = Object.freeze({
 	SELECT: 'Select',
 	BUTTON: 'Button',
 	STATUSBAR: 'StatusBar',
-	SIMPLETEXT: 'SimpleText',
+	SIMPLE: 'Simple',
 });
 
 const UIBindingTypeValueSource = Object.freeze({
@@ -197,7 +200,7 @@ const UIBindingTypeValueSource = Object.freeze({
 	SELECT: UIValueSource.VALUE,
 	BUTTON: UIValueSource.INNERTEXT,
 	STATUSBAR: UIValueSource.CSSWIDTH,
-	SIMPLETEXT: UIValueSource.INNERTEXT,
+	SIMPLE: UIValueSource.INNERTEXT,
 });
 
 const UIBindingTypeTemplate = Object.freeze({
@@ -264,7 +267,7 @@ const UIBindingTypeTemplate = Object.freeze({
 	STATUSBAR: (params) =>
 		`
 		`,
-	SIMPLETEXT: (params) =>
+	SIMPLE: (params) =>
 		`
 		<${params.tag} id="${params.containerID}">${params.value}</${params.tag}>
 		`,
@@ -382,6 +385,78 @@ SetPage = (page) => {
 
 class gtTimer {
 	constructor(
+		owner,
+		duration,
+		isCountingDown = true,
+		name = 'timer',
+		startActive = false,
+		onStart = () => {},// console.log('onStart'); },
+		onTick = () => {},// console.log('onTick' + deltaTime); },
+		onEnd = () => {},// console.log('onEnd'); }
+	) {
+		this.owner = owner;
+		this.isCountingDown = isCountingDown;
+		this.duration = duration;
+		this.name = name;
+		this.elapsed = 0;
+		this.onStart = onStart;
+		this.onTick = onTick;
+		this.onEnd = onEnd;
+		this.interval = null;
+		if (startActive) this.play();
+	}
+	getElapsed() {
+		if (!this.isCountingDown) return this.elapsed;
+		return this.duration - this.elapsed;
+	}
+	tick() {
+		if (!this.interval) {
+			this.stop();
+			return;
+		}
+		this.onTick();
+		if (this.elapsed >= this.duration) this.triggerStop();
+		this.elapsed++;
+	}
+	play() {
+		if (!this.interval) {
+			if (this.elapsed === 0) this.onStart();
+			this.tick();
+			this.interval = setInterval(() => this.tick(), 1000);
+		}
+	}
+	pause() {
+		if (this.interval !== null) {
+			clearInterval(this.interval);
+			this.interval = null;
+		}
+	}
+	stop() {
+		this.pause();
+		this.reset();
+		this.onEnd();
+	}
+	triggerStop() {
+		if (this.owner) if (typeof this.owner.onStop === 'function') {
+			this.owner.onStop();
+			return;
+		}
+		this.stop();
+	}
+	reset() {
+		//console.log('reset');
+		this.elapsed = 0;
+	}
+	playFromStart() {
+		this.stop();
+		this.reset();
+		this.play();
+	}
+}
+
+/* class gtTimer {
+	constructor(
+		owner,
 		isCountingDown = true,
 		duration = 300000, // 300000ms = 5 mins
 		name = 'timer',
@@ -391,6 +466,7 @@ class gtTimer {
 		onTick = (deltaTime) => { console.log('onTick' + deltaTime); },
 		onEnd = () => { console.log('onEnd'); }
 	) {
+		this.owner = owner;
 		this.isCountingDown = isCountingDown;
 		this.name = name;
 		this.duration = duration;
@@ -450,6 +526,7 @@ class gtTimer {
 			clearInterval(this._intervalId);
 			this._intervalId = null;
 		}
+		if (this.owner) if (typeof this.owner.stop === 'function') this.owner.stop();
 		// Optionally, you could reset currentStartTime here if desired:
 		// this.currentStartTime = 0;
 	}
@@ -461,7 +538,7 @@ class gtTimer {
 		this.restart();
 		this.play();
 	}
-}
+} */
 
 /* class gtTickable {
 	constructor(
@@ -547,7 +624,7 @@ class gtTimer extends gtTickable {
 		super.update(deltaTime);
 		this.currentTime += deltaTime;
 		if (this.currentTime >= this.duration) {
-		this.trigger();
+			this.trigger();
 		}
 	}
 	trigger() {
@@ -555,7 +632,7 @@ class gtTimer extends gtTickable {
 		this.reset();
 		// Notify the owner that the timer has triggered.
 		if (this.owner && typeof this.owner.onTriggerTimer === 'function') {
-		this.owner.onTriggerTimer(this);
+			this.owner.onTriggerTimer(this);
 		}
 	}
 	end() {
@@ -756,6 +833,7 @@ class gtUIBinding {
 			min: '',
 			max: '',
 			options: [''],
+			tag: 'div',
 		},
 		template = (params) => `<div id='${params.containerID}'>${params.displayName} <input type='text' id='${params.selfID}+_input' value='${params.value}' /></div>`,
 		validate = (newValue, oldValue) => newValue,
@@ -763,6 +841,8 @@ class gtUIBinding {
 		buttonOnClick = () => {},
 		onValueChange = () => {},
 		buttonClickHold = false,
+		// buttonOnPress = () => {},
+		// buttonOnRelease = () => {},
 		//updateTarget,
 	) {
 		this.owner = owner;
@@ -781,11 +861,12 @@ class gtUIBinding {
 		this.containerElem;
 		this.lastValue;
 		this.changeListener = () => { this.tryUpdate() }
-		this.hostElem = $(`#${this.hostID}`);
+		this.hostElem = elemByID(this.hostID);
 		this.defaultValue = templateParams.value;
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
-			this.thisElem = elemByID(this.templateParams.selfID);//$(`#${this.templateParams.selfID}`);
+			this.thisElem = elemByID(this.templateParams.selfID);
+			//if (!this.thisElem) console.log("No selfID for HTML element: "+this.templateParams.selfID)
 			this.containerElem = elemByID(this.templateParams.containerID);
 			if (this.valueSource == UIValueSource.MULTIVALUE) {
 				this.thisElem = [];
@@ -802,7 +883,7 @@ class gtUIBinding {
 			if (this.valueSource === UIValueSource.VALUE && this.thisElem) {
 				this.thisElem.addEventListener('change', this.changeListener);
 			}
-			if (!buttonClickHold) this.thisElem.addEventListener('click', this.buttonOnClick);
+			if (!buttonClickHold && this.thisElem/*  && isButton(thisElem) */) this.thisElem.addEventListener('click', this.buttonOnClick);
 		}
 	}
 	setValue(newValue) {
@@ -998,7 +1079,7 @@ class gtConfigManager {
 	goToPlay() {
 		this.cancelTimeout();
 		this.savePreset();
-		this.owner.goToPlay()
+		this.owner.goToPlay();
 	}
 	backToLoad() {
 		this.loadPresets();
@@ -1100,24 +1181,23 @@ class gtGameManager {
 		this.setPlayBtnIcon(true, 'Pause');
 		this.universal.onPlay();
 		this.gametypeSpecific.onPlay();
-		console.log('play');
 	}
 	pause() {
 		this.gameState = GameState.PAUSED;
 		this.setPlayBtnIcon(false, 'Resume');
 		this.universal.onPause();
 		this.gametypeSpecific.onPause();
-		console.log('pause');
 	}
 	stop() {
 		this.gameState = GameState.STOPPED;
 		this.setPlayBtnIcon(false, 'Start Game');
 		this.universal.onStop();
 		this.gametypeSpecific.onStop();
-		console.log('stop');
 	}
 	backFromGame() {
 		this.stop();
+		this.universal.remove();
+		this.gametypeSpecific.remove();
 		this.owner.configManager.backToLoad();
 	}
 	updateGametypeSpecific() {
@@ -1141,6 +1221,80 @@ class gtGameManager {
 	}
 }
 
+class gtGameComponent {
+	constructor(
+		owner,
+		initValue,
+		insertTarget,
+		containerID,
+		componentID,
+		displayName,
+		onStart,
+		onTick,
+		onEnd
+	) {
+		this.owner = owner;
+		this.initValue = initValue;
+		this.insertTarget = insertTarget;
+		this.containerID = containerID;
+		this.componentID = componentID;
+		this.displayName = displayName;
+		this.onStart = onStart;
+		this.onTick = onTick;
+		this.onEnd = onEnd;
+	}
+	init() {
+		this.uiBinding = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: this.containerID,
+				selfID: this.componentID,
+				displayName: this.displayName,
+				value: this.initValue,
+				tag: 'div',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			(newValue, oldValue) => newValue,
+			this.insertTarget,
+			() => {},
+			() => {},
+		);
+		this.timer = new gtTimer(
+			this,
+			this.initValue,
+			true,
+			this.componentID,
+			false,
+			this.onStart,
+			this.onTick,
+			this.onEnd,
+		);
+	}
+	remove() {
+		if (typeof this.uiBinding.remove === 'function') this.uiBinding.remove();
+		this.uiBinding = {};
+		if (typeof this.timer.remove === 'function') this.timer.remove();
+		this.timer = {};
+	}
+	updateValue(newValue) {
+		this.UIBinding.setValue(newValue);
+	};
+	play() {
+		this.timer.play();
+		console.log(this.componentID+" exec play");
+	};
+	pause() {
+		this.timer.pause();
+		console.log(this.componentID+" exec pause");
+	};
+	stop() {
+		this.timer.stop();
+		//this.remove();
+		console.log(this.componentID+" exec stop");
+	};
+}
+
 class gtModule {
 	constructor(owner) {
 		this.owner = owner;
@@ -1154,46 +1308,24 @@ class gtModule {
 	gameComponents = {};
 	clearConfigUI() { for (let binding in this.configUI) if (typeof binding.remove === 'function') binding.remove(); }
 	getConfigValue(key) { return this.config[key]; };//return this.configUI[key].getValue();
-	onInitPlay() { return; };
-	onPlay() { return; };
-	onPause() { return; };
-	onStop() { return; };
-}
-
-class gtGameComponent {
-	constructor(owner, defaultValue) {
-		this.owner = owner;
-		this.defaultValue = defaultValue;
-	}
-	uiBinding = {};
-	timer = {};
-	updateValue(newValue) {
-		this.UIBinding.setValue(newValue);
+	onInitPlay() {
+		console.log(this.gameComponents);
+		for (const key in this.gameComponents) if (this.gameComponents.hasOwnProperty(key)) if (typeof this.gameComponents[key].init === 'function') this.gameComponents[key].init();
+	};
+	onPlay() {
+		for (const key in this.gameComponents) this.gameComponents[key].play();
+	};
+	onPause() {
+		for (const key in this.gameComponents) this.gameComponents[key].pause();
+	};
+	onStop() {
+		for (const key in this.gameComponents) this.gameComponents[key].stop();
 	};
 }
 
 // 04 implemented classes & data/state
 
 // game element or game component: 
-
-class gcGlobalTimer extends gtGameComponent {
-	constructor(owner, initValue) {
-		super(owner, initValue);
-		uiBinding = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: '',
-				selfID: 'global_timer',
-				displayName: 'Game Timer',
-				value: '00:00:00',
-			}
-		);
-		timer = new gtTimer(
-			
-		);
-	}
-}
 
 class gmUniversal extends gtModule {
 	constructor(owner) {
@@ -1294,9 +1426,25 @@ class gmUniversal extends gtModule {
 
 		),
 	}; */
-	gameComponents = [
-
-	];
+	gameComponents = {
+		globalTimer: new gtGameComponent(
+			this,
+			10,
+			'game_ui',
+			'global_timer_container',
+			'global_timer',
+			'Game Timer',
+			()=>{
+				//console.log('play ');
+			},
+			()=>{
+				console.log(this.gameComponents.globalTimer.timer.getElapsed());
+			},//.bind(this.gameComponents.globalTimer),
+			()=>{
+				//console.log('stop ');
+			},
+		),
+	};
 }
 
 class gmTDM extends gtModule {

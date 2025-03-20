@@ -65,16 +65,6 @@ $.fn.serializeObject = function() {
 	return obj;
 };
 
-$.fn.disable = function() {
-	$(this).addClass('disabled');
-	$(this).prop('disabled', true);
-}
-
-$.fn.enable = function() {
-	$(this).removeClass('disabled');
-	$(this).prop('disabled', false);
-}
-
 Array.prototype.sum = function(selector) {
 	if (typeof selector !== 'function') {
 		selector = function(item) {
