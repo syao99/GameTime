@@ -1,3 +1,7 @@
+test scratchpad:
+
+let test = new gtTimer(null, 5, true, '', false, ()=>{},()=>{console.log(test.getElapsed())},()=>{});
+
 current: 
 populate UI after loading presets.
 consider UI improvements for delete & delete all, ignore for now.
