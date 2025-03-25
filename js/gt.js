@@ -260,21 +260,21 @@ const UIBindingTypeTemplate = Object.freeze({
 		`,
 	CHECKBOXES: (params) => // NOT SUPPORTED ANYMORE
 		`
-		<div id="${params.containerID}">
+		<div id='${params.containerID}'>
 			<h4>${params.displayName}</h4>
-			${params.options.map(option => `<label class='line-item wb wb-switch'>${option}<input type="checkbox" value='${option}' /></label>`).join('')}
+			${params.options.map(option => `<label class='line-item wb wb-switch'>${option}<input type='checkbox' value='${option}' /></label>`).join('')}
 		</div>
 		`,
 	BUTTON: (params) =>
 		`
-		<label id="${params.containerID}"><button id='${params.selfID}'>${params.value}</button></label>
+		<label id='${params.containerID}'><button id='${params.selfID}'>${params.value}</button></label>
 		`,
 	STATUSBAR: (params) =>
 		`
 		`,
 	SIMPLE: (params) =>
 		`
-		<${params.tag} id="${params.selfID}">${params.value}</${params.tag}>
+		<${params.tag} id='${params.selfID}'>${params.value}</${params.tag}>
 		`,
 });
 
@@ -535,13 +535,13 @@ class gtUIBinding {
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
 			this.thisElem = elemByID(this.templateParams.selfID);
-			//if (!this.thisElem) console.log("No selfID for HTML element: "+this.templateParams.selfID)
+			//if (!this.thisElem) console.log('No selfID for HTML element: '+this.templateParams.selfID)
 			this.containerElem = elemByID(this.templateParams.containerID);
 			if (this.valueSource == UIValueSource.MULTIVALUE) {
 				this.thisElem = [];
-				if (elemByID(this.templateParams.selfID+"_secs")) this.thisElem.push(elemByID(this.templateParams.selfID+"_secs"));
-				if (elemByID(this.templateParams.selfID+"_mins")) this.thisElem.push(elemByID(this.templateParams.selfID+"_mins"));
-				if (elemByID(this.templateParams.selfID+"_hrs")) this.thisElem.push(elemByID(this.templateParams.selfID+"_hrs"));
+				if (elemByID(this.templateParams.selfID+'_secs')) this.thisElem.push(elemByID(this.templateParams.selfID+'_secs'));
+				if (elemByID(this.templateParams.selfID+'_mins')) this.thisElem.push(elemByID(this.templateParams.selfID+'_mins'));
+				if (elemByID(this.templateParams.selfID+'_hrs')) this.thisElem.push(elemByID(this.templateParams.selfID+'_hrs'));
 				if (this.valueSource === UIValueSource.VALUE) {
 					for (const item of this.thisElem) {
 						item.addEventListener('change', this.changeListener);
@@ -610,7 +610,7 @@ class gtUIBinding {
 					break;
 				}
 			}
-			//console.log("getValue: ")
+			//console.log('getValue: ')
 			//console.log(newVal);
 			return newVal;
 		}
@@ -694,7 +694,7 @@ class gtConfigManager {
 				},
 				UIBindingTypeTemplate.BUTTON,
 				ValidationFunction.NONE,
-				"game_presets"
+				'game_presets'
 			);
 			//console.log(this.presets[i].universal.gameName);
 			currentPresetUIBinding.thisElem.addEventListener('click', () => this.presetClick(i, currentPresetUIBinding.thisElem));
@@ -702,7 +702,7 @@ class gtConfigManager {
 		};
 	}
 	presetClick(index, elem) {
-		console.log("select preset "+index);
+		console.log('select preset '+index);
 		for (const item of this.presetUI) item.thisElem.classList.remove('selected');
 		elem.classList.add('selected');
 		this.currentPresetIndex = index;
@@ -778,10 +778,10 @@ class gtConfigManager {
 	saveTimeoutHandle;
 	cancelTimeout() { if (this.saveTimeoutHandle) clearTimeout(this.saveTimeoutHandle); }
 	onUpdateValue() {
-		console.log("on update value");
+		console.log('on update value');
 		this.cancelTimeout();
 		this.saveTimeoutHandle = setTimeout(() => {
-			console.log("on save timer exec.");
+			console.log('on save timer exec.');
 			this.savePreset();
 		}, 1000);
 	}
@@ -913,16 +913,18 @@ class gtComponent {
 		insertTarget,
 		containerID,
 		componentID,
-		displayName,
-		onStart,
-		onTick,
-		onEnd
+		template = UIBindingTypeTemplate.SIMPLE,
+		displayName = 'Component',
+		onStart = ()=>{},
+		onTick = ()=>{},
+		onEnd = ()=>{},
 	) {
 		this.owner = owner;
 		this.initValue = initValue;
 		this.insertTarget = insertTarget;
 		this.containerID = containerID;
 		this.componentID = componentID;
+		this.template = template;
 		this.displayName = displayName;
 		this.onStart = onStart;
 		this.onTick = onTick;
@@ -939,7 +941,7 @@ class gtComponent {
 				value: this.initValue,
 				tag: 'div',
 			},
-			UIBindingTypeTemplate.SIMPLE,
+			this.template,
 			(newValue, oldValue) => newValue,
 			this.insertTarget,
 			() => {},
@@ -967,16 +969,16 @@ class gtComponent {
 	};
 	play() {
 		this.timer.play();
-		console.log(this.componentID+" exec play");
+		console.log(this.componentID+' exec play');
 	};
 	pause() {
 		this.timer.pause();
-		console.log(this.componentID+" exec pause");
+		console.log(this.componentID+' exec pause');
 	};
 	stop() {
 		this.timer.stop();
 		//this.remove();
-		console.log(this.componentID+" exec stop");
+		console.log(this.componentID+' exec stop');
 	};
 	triggerAction(action) {
 		if (this.owner) if (typeof this.owner.triggerAction === 'function') {
@@ -1036,7 +1038,7 @@ class gmUniversal extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_game_name",
+				containerID: 'c_game_name',
 				selfID: 'game_name',
 				displayName: 'Game Name',
 				value: 'New Game',
@@ -1049,7 +1051,7 @@ class gmUniversal extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_game_type",
+				containerID: 'c_game_type',
 				selfID: 'game_type',
 				displayName: 'Game Type',
 				value: ObjectiveType.NONE,
@@ -1065,7 +1067,7 @@ class gmUniversal extends gtModule {
 			this,
 			UIValueSource.MULTIVALUE,
 			{
-				containerID: "c_countdown",
+				containerID: 'c_countdown',
 				selfID: 'countdown',
 				displayName: 'Countdown',
 				value: [0,5],
@@ -1078,7 +1080,7 @@ class gmUniversal extends gtModule {
 			this,
 			UIValueSource.MULTIVALUE,
 			{
-				containerID: "c_time_limit",
+				containerID: 'c_time_limit',
 				selfID: 'time_limit',
 				displayName: 'Time Limit',
 				value: [0,10,0],
@@ -1091,7 +1093,7 @@ class gmUniversal extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_score_limit",
+				containerID: 'c_score_limit',
 				selfID: 'score_limit',
 				displayName: 'Score Limit',
 				value: 100,
@@ -1127,12 +1129,24 @@ class gmUniversal extends gtModule {
 		),
 	}; */
 	gameComponents = {
+		status: new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: '',
+
+			},
+			UIBindingTypeTemplate.STRING,
+			ValidationFunction.STRING,
+			''
+		),
 		globalTimer: new gtComponent(
 			this,
 			3,
 			'game_ui',
 			'global_timer_container',
 			'global_timer',
+			UIBindingTypeTemplate.SIMPLE,
 			'Game Timer',
 			()=>{
 				//console.log('play ');
@@ -1159,7 +1173,7 @@ class gmTDM extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_points_per_spawn",
+				containerID: 'c_points_per_spawn',
 				selfID: 'points_per_spawn',
 				displayName: 'Points Per Spawn',
 				value: 5,
@@ -1172,7 +1186,7 @@ class gmTDM extends gtModule {
 			this,
 			UIValueSource.MULTIVALUE,
 			{
-				containerID: "c_respawn_interval",
+				containerID: 'c_respawn_interval',
 				selfID: 'respawn_interval',
 				displayName: 'Rolling Respawn Interval',
 				value: [0,30],
@@ -1200,11 +1214,11 @@ class gmKOTH extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_starting_team",
+				containerID: 'c_starting_team',
 				selfID: 'starting_team',
 				displayName: 'Starting Team',
-				value: "None",
-				options: ["None"].concat(getValuesAsArray(Team)),
+				value: 'None',
+				options: ['None'].concat(getValuesAsArray(Team)),
 			},
 			UIBindingTypeTemplate.SELECT,
 			ValidationFunction.NONE,
@@ -1214,11 +1228,11 @@ class gmKOTH extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_usable_by_teams",
+				containerID: 'c_usable_by_teams',
 				selfID: 'usable_by_teams',
 				displayName: 'Usable by Teams',
-				value: "Any",
-				options: ["Any"].concat(getValuesAsArray(Team)),
+				value: 'Any',
+				options: ['Any'].concat(getValuesAsArray(Team)),
 			},
 			UIBindingTypeTemplate.SELECT,
 			ValidationFunction.NONE,
@@ -1228,7 +1242,7 @@ class gmKOTH extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_time_to_cap",
+				containerID: 'c_time_to_cap',
 				selfID: 'time_to_cap',
 				displayName: 'Time to Capture',
 				value: 3,
@@ -1241,7 +1255,7 @@ class gmKOTH extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_can_only_cap_once",
+				containerID: 'c_can_only_cap_once',
 				selfID: 'can_only_cap_once',
 				displayName: 'Can Only Capture Once',
 				value: false,
@@ -1254,7 +1268,7 @@ class gmKOTH extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_neutralize_before_cap",
+				containerID: 'c_neutralize_before_cap',
 				selfID: 'neutralize_before_cap',
 				displayName: 'Neutralize Before Capture',
 				value: true,
@@ -1267,7 +1281,7 @@ class gmKOTH extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_points_for_cap",
+				containerID: 'c_points_for_cap',
 				selfID: 'points_for_cap',
 				displayName: 'Points for Capture',
 				value: 5,
@@ -1280,7 +1294,7 @@ class gmKOTH extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_points_on_ownership",
+				containerID: 'c_points_on_ownership',
 				selfID: 'points_on_ownership',
 				displayName: 'Points on Ownership',
 				value: 1,
@@ -1308,11 +1322,11 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_usable_by_teams",
+				containerID: 'c_usable_by_teams',
 				selfID: 'usable_by_teams',
 				displayName: 'Usable by Teams',
-				value: "Any",
-				options: ["Any"].concat(getValuesAsArray(Team)),
+				value: 'Any',
+				options: ['Any'].concat(getValuesAsArray(Team)),
 			},
 			UIBindingTypeTemplate.SELECT,
 			ValidationFunction.NONE,
@@ -1322,7 +1336,7 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_time_to_arm",
+				containerID: 'c_time_to_arm',
 				selfID: 'time_to_arm',
 				displayName: 'Time to Arm',
 				value: 5,
@@ -1335,7 +1349,7 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.MULTIVALUE,
 			{
-				containerID: "c_time_to_tick",
+				containerID: 'c_time_to_tick',
 				selfID: 'time_to_tick',
 				displayName: 'Time to Tick',
 				value: [1,0],
@@ -1348,7 +1362,7 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_time_to_disarm",
+				containerID: 'c_time_to_disarm',
 				selfID: 'time_to_disarm',
 				displayName: 'Time to Disarm',
 				value: 5,
@@ -1361,7 +1375,7 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_points_for_arming",
+				containerID: 'c_points_for_arming',
 				selfID: 'points_for_arming',
 				displayName: 'Points For Arming',
 				value: 25,
@@ -1374,7 +1388,7 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_points_for_det",
+				containerID: 'c_points_for_det',
 				selfID: 'points_for_det',
 				displayName: 'Points For Detonation',
 				value: 75,
@@ -1387,7 +1401,7 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_points_for_disarm",
+				containerID: 'c_points_for_disarm',
 				selfID: 'points_for_disarm',
 				displayName: 'Points For Disarm',
 				value: 100,
@@ -1400,7 +1414,7 @@ class gmDisarm extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_switch_from_game_timer",
+				containerID: 'c_switch_from_game_timer',
 				selfID: 'switch_from_game_timer',
 				displayName: 'Switch from Game Timer on Armed',
 				value: true,
@@ -1427,7 +1441,7 @@ class gm3T extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_total_players",
+				containerID: 'c_total_players',
 				selfID: 'total_players',
 				displayName: 'Total Players',
 				value: 10,
@@ -1440,7 +1454,7 @@ class gm3T extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_sheriff_count",
+				containerID: 'c_sheriff_count',
 				selfID: 'sheriff_count',
 				displayName: 'Sheriff Count',
 				value: 1,
@@ -1453,7 +1467,7 @@ class gm3T extends gtModule {
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: "c_traitor_count",
+				containerID: 'c_traitor_count',
 				selfID: 'traitor_count',
 				displayName: 'Traitor Count',
 				value: 2,
@@ -1494,7 +1508,7 @@ class gtApp {
 	configManager;
 	gameManager;
 	goToPlay(){
-		//console.log("goto play");
+		//console.log('goto play');
 		this.gameManager.setConfig(this.configManager.getCurrentPreset());
 		this.gameManager.initPlay();
 		SetPage(AppPage.GAME);
