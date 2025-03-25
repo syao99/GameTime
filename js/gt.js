@@ -676,7 +676,7 @@ class gtConfigManager {
 		elemByID('btn_copy_preset').addEventListener('click', () => this.copyPreset());
 		elemByID('btn_del_preset').addEventListener('click', () => this.deletePreset());
 		//elemByID('btn_save_preset').addEventListener('click', () => this.savePreset());
-		elemByID('btn_dev_delall').addEventListener('click', () => this.delAll());
+		elemByID('btn_delall').addEventListener('click', () => this.delAll());
 	}
 	presets = [];
 	currentPresetIndex = -1;
@@ -966,7 +966,7 @@ class gtGameComponent {
 		this.timer = {};
 	}
 	updateValue(newValue) {
-		this.UIBinding.setValue(newValue);
+		this.uiBinding.setValue(newValue);
 	};
 	play() {
 		this.timer.play();
@@ -1006,6 +1006,7 @@ class gtModule {
 		for (const key in this.gameComponents) this.gameComponents[key].pause();
 	};
 	onStop() {
+		console.log('');
 		for (const key in this.gameComponents) this.gameComponents[key].stop();
 	};
 	remove() {
@@ -1119,7 +1120,7 @@ class gmUniversal extends gtModule {
 	gameComponents = {
 		globalTimer: new gtGameComponent(
 			this,
-			10,
+			3,
 			'game_ui',
 			'global_timer_container',
 			'global_timer',
@@ -1129,9 +1130,9 @@ class gmUniversal extends gtModule {
 			},
 			()=>{
 				const comp = this.gameComponents.globalTimer;
-				comp.uiBinding.setValue(comp.timer.getElapsed());
+				//comp.uiBinding.setValue(formatStringFromTimeArray(formatTimeFromSecs(comp.timer.getElapsed())));
+				comp.updateValue(comp.timer.getElapsed());
 				console.log(comp.timer.getElapsed());
-
 			},//.bind(this.gameComponents.globalTimer),
 			()=>{
 				//console.log('stop ');
@@ -1492,6 +1493,10 @@ class gtApp {
 	init() {
 		this.configManager = new gtConfigManager(this);
 		this.gameManager = new gtGameManager(this);
+		// dev shortcuts! Todo: remove!
+		this.configManager.delAll();
+		this.configManager.newPreset();
+		this.configManager.goToPlay();
 	}
 }
 
