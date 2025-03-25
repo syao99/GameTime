@@ -114,11 +114,15 @@ formatStringFromTimeArray = (timeArr) => {
 	}
 	return str;
 }
-isButton = (elem) => {
+/* isButton = (elem) => {
 
-}
+} */
 
 // 01 enums & globals
+
+const TriggerAction = Object.freeze({
+	STOP: 'Stop',
+});
 
 const Team = Object.freeze({
 	RED: 'Red',
@@ -413,7 +417,7 @@ class gtTimer {
 	}
 	tick() {
 		this.onTick();
-		if (this.elapsed >= this.duration) this.triggerStop();
+		if (this.elapsed >= this.duration) this.triggerAction(TriggerAction.STOP);
 		this.elapsed++;
 	}
 	play() {
@@ -433,15 +437,14 @@ class gtTimer {
 		this.reset();
 		this.onEnd();
 	}
-	triggerStop() {
-		if (this.owner) if (typeof this.owner.onStop === 'function') {
-			this.owner.onStop();
+	triggerAction(action) {
+		if (this.owner) if (typeof this.owner.triggerAction === 'function') {
+			this.owner.triggerAction(action);
 			return;
 		}
 		this.stop();
 	}
 	reset() {
-		//console.log('reset');
 		this.elapsed = 0;
 	}
 	playFromStart() {
@@ -614,18 +617,14 @@ class gtUIBinding {
 		switch (this.valueSource) {
 			case UIValueSource.INNERTEXT:
 				return this.thisElem.innerText;
-			//break;
 			case UIValueSource.VALUE:
 				return this.thisElem.value;
-			//break;
 			default:
 				return null;
-			//break;
 		}
 	}
 	tryUpdate() {
-		const newValue = this.getValue();//this.validate(this.getValue(), this.lastValue);
-		//console.log(`Try update - last value: ${this.lastValue} :: new value: ${newValue} :: obj: `+this.owner);
+		const newValue = this.getValue();
 		if (newValue === this.lastValue) return;
 		this.setValue(newValue);
 		if (this.owner) if (typeof this.owner.onUpdateValue === 'function') this.owner.onUpdateValue(this, newValue);
@@ -642,18 +641,6 @@ class gtUIBinding {
 		this.setValue(this.defaultValue);
 	}
 	remove() {
-		/* if (this.thisElem) {
-			this.thisElem.removeEventListener('change', this.listener);
-			this.thisElem.removeEventListener('click', this.listener);
-			this.thisElem.remove();
-		}
-		else {
-			for (const elem of this.Elem) {
-				elem.removeEventListener('change', this.listener);
-				elem.removeEventListener('click', this.listener);
-				elem.remove();
-			}
-		} */
 		if (IsValid(this.thisElem)) if(typeof this.thisElem.remove === 'function') this.thisElem.remove();
 		if (IsValid(this.containerElem)) if(typeof this.containerElem.remove === 'function') this.containerElem.remove();
 	}
@@ -907,9 +894,19 @@ class gtGameManager {
 		resetObjData(this.universal.configUI);
 		resetObjData(this.gametypeSpecific.configUI);
 	}
+	triggerAction(action) {
+		if (typeof action === 'function') action();
+		if (typeof action === 'string') {
+			switch (action) {
+				case TriggerAction.STOP:
+					this.stop();
+				break;
+			}
+		}
+	}
 }
 
-class gtGameComponent {
+class gtComponent {
 	constructor(
 		owner,
 		initValue,
@@ -981,6 +978,12 @@ class gtGameComponent {
 		//this.remove();
 		console.log(this.componentID+" exec stop");
 	};
+	triggerAction(action) {
+		if (this.owner) if (typeof this.owner.triggerAction === 'function') {
+			this.owner.triggerAction(action);
+			return;
+		}
+	}
 }
 
 class gtModule {
@@ -1011,6 +1014,12 @@ class gtModule {
 	};
 	remove() {
 		for (const key in this.gameComponents) this.gameComponents[key].remove();
+	}
+	triggerAction(action) {
+		if (this.owner) if (typeof this.owner.triggerAction === 'function') {
+			this.owner.triggerAction(action);
+			return;
+		}
 	}
 }
 
@@ -1118,7 +1127,7 @@ class gmUniversal extends gtModule {
 		),
 	}; */
 	gameComponents = {
-		globalTimer: new gtGameComponent(
+		globalTimer: new gtComponent(
 			this,
 			3,
 			'game_ui',
