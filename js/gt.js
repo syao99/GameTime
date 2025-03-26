@@ -22,9 +22,9 @@ if (!('clamp' in Math)) Math.clamp = function(val, min, max) {
 	else return val;
 }
 Array.prototype.isValidIndex = function(index) { return (index in this) }
-const $ = (selector) => document.querySelector(selector);
-const $$ = (selector) => document.querySelectorAll(selector);
-const elemByID = (ID) => document.getElementById(ID);
+const $ = document.querySelector.bind(document);
+const $$ = document.querySelectorAll.bind(document);
+const $id = document.getElementById.bind(document);
 getNestedValue = (obj, keys) => {
 	return keys.reduce((current, key) => {
 		return current ? current[key] : undefined;
@@ -286,6 +286,9 @@ const GameComponentType = Object.freeze({
 });
 
 const GameComponentTypeTemplate = Object.freeze({
+	GLOBALTIMER: (params) => `
+		<div id='${params.selfID}>${params.value}</div>
+	`,
 	OBJECTIVESTATUSBAR: (params) => `
 		<div id='${params.containerID}' class='prog-meter'>
 			<div id='' class='prog-bar' style='width: ${params.progBarPercentage}%'></div>
@@ -381,9 +384,9 @@ const PresetBtnTemplate = (params) => `
 
 SetPage = (page) => {
 	Object.keys(AppPage).forEach(key => {
-		elemByID(AppPage[key]).hide();
+		$id(AppPage[key]).hide();
 	});
-	elemByID(page).show();
+	$id(page).show();
 }
 
 // 02 base framework classes
@@ -530,18 +533,18 @@ class gtUIBinding {
 		this.containerElem;
 		this.lastValue;
 		this.changeListener = () => { this.tryUpdate() }
-		this.hostElem = elemByID(this.hostID);
+		this.hostElem = $id(this.hostID);
 		this.defaultValue = templateParams.value;
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
-			this.thisElem = elemByID(this.templateParams.selfID);
+			this.thisElem = $id(this.templateParams.selfID);
 			//if (!this.thisElem) console.log('No selfID for HTML element: '+this.templateParams.selfID)
-			this.containerElem = elemByID(this.templateParams.containerID);
+			this.containerElem = $id(this.templateParams.containerID);
 			if (this.valueSource == UIValueSource.MULTIVALUE) {
 				this.thisElem = [];
-				if (elemByID(this.templateParams.selfID+'_secs')) this.thisElem.push(elemByID(this.templateParams.selfID+'_secs'));
-				if (elemByID(this.templateParams.selfID+'_mins')) this.thisElem.push(elemByID(this.templateParams.selfID+'_mins'));
-				if (elemByID(this.templateParams.selfID+'_hrs')) this.thisElem.push(elemByID(this.templateParams.selfID+'_hrs'));
+				if ($id(this.templateParams.selfID+'_secs')) this.thisElem.push($id(this.templateParams.selfID+'_secs'));
+				if ($id(this.templateParams.selfID+'_mins')) this.thisElem.push($id(this.templateParams.selfID+'_mins'));
+				if ($id(this.templateParams.selfID+'_hrs')) this.thisElem.push($id(this.templateParams.selfID+'_hrs'));
 				if (this.valueSource === UIValueSource.VALUE) {
 					for (const item of this.thisElem) {
 						item.addEventListener('change', this.changeListener);
@@ -655,15 +658,15 @@ class gtConfigManager {
 		this.owner = owner;
 		SetPage(AppPage.LOAD);
 		this.loadPresets();
-		elemByID('btn_new_preset').addEventListener('click', () => this.newPreset());
-		elemByID('btn_paste_preset').addEventListener('click', () => this.pastePreset());
-		//elemByID('btn_edit_preset').addEventListener('click', () => this.editPreset());
-		elemByID('btn_play').addEventListener('click', () => this.goToPlay());
-		elemByID('btn_back_from_config').addEventListener('click', () => this.backFromConfig());
-		elemByID('btn_copy_preset').addEventListener('click', () => this.copyPreset());
-		elemByID('btn_del_preset').addEventListener('click', () => this.deletePreset());
-		//elemByID('btn_save_preset').addEventListener('click', () => this.savePreset());
-		elemByID('btn_delall').addEventListener('click', () => this.delAll());
+		$id('btn_new_preset').addEventListener('click', () => this.newPreset());
+		$id('btn_paste_preset').addEventListener('click', () => this.pastePreset());
+		//$id('btn_edit_preset').addEventListener('click', () => this.editPreset());
+		$id('btn_play').addEventListener('click', () => this.goToPlay());
+		$id('btn_back_from_config').addEventListener('click', () => this.backFromConfig());
+		$id('btn_copy_preset').addEventListener('click', () => this.copyPreset());
+		$id('btn_del_preset').addEventListener('click', () => this.deletePreset());
+		//$id('btn_save_preset').addEventListener('click', () => this.savePreset());
+		$id('btn_delall').addEventListener('click', () => this.delAll());
 	}
 	presets = [];
 	currentPresetIndex = -1;
@@ -790,11 +793,11 @@ class gtConfigManager {
 class gtGameManager {
 	constructor(owner) {
 		this.owner = owner;
-		elemByID('btn_back_from_game').addEventListener('click', () => this.backFromGame());
-		elemByID('btn_stop').addEventListener('click', () => this.stop());
-		elemByID('btn_start').addEventListener('click', () => this.play());
-		elemByID('btn_resume').addEventListener('click', () => this.play());
-		elemByID('btn_pause').addEventListener('click', () => this.pause());
+		$id('btn_back_from_game').addEventListener('click', () => this.backFromGame());
+		$id('btn_stop').addEventListener('click', () => this.stop());
+		$id('btn_start').addEventListener('click', () => this.play());
+		$id('btn_resume').addEventListener('click', () => this.play());
+		$id('btn_pause').addEventListener('click', () => this.pause());
 	}
 	universal = new gmUniversal(this);
 	gametypeSpecific = new gtModule(this);
@@ -819,16 +822,16 @@ class gtGameManager {
 		}
 		switch (this.gameState) {
 			case GameState.PLAYING:
-				elemByID('btn_pause').classList.remove('hide');
-				elemByID('btn_stop').classList.remove('hide');
+				$id('btn_pause').classList.remove('hide');
+				$id('btn_stop').classList.remove('hide');
 			break;
 			case GameState.PAUSED:
-				elemByID('btn_resume').classList.remove('hide');
-				elemByID('btn_stop').classList.remove('hide');
+				$id('btn_resume').classList.remove('hide');
+				$id('btn_stop').classList.remove('hide');
 			break;
 			case GameState.STOPPED:
-				elemByID('btn_back_from_game').classList.remove('hide');
-				elemByID('btn_start').classList.remove('hide');
+				$id('btn_back_from_game').classList.remove('hide');
+				$id('btn_start').classList.remove('hide');
 			break;
 		}
 
@@ -920,6 +923,7 @@ class gtComponent {
 		onEnd = ()=>{},
 	) {
 		this.owner = owner;
+		//
 		this.initValue = initValue;
 		this.insertTarget = insertTarget;
 		this.containerID = containerID;
@@ -998,24 +1002,25 @@ class gtModule {
 	configUI = {};
 	/* gameUI = {};
 	gameState; */
-	gameComponents = {};
+	gameUI = {};
+	components = {};
 	clearConfigUI() { for (let binding in this.configUI) if (typeof binding.remove === 'function') binding.remove(); }
 	getConfigValue(key) { return this.config[key]; };//return this.configUI[key].getValue();
 	onInitPlay() {
-		for (const key in this.gameComponents) if (this.gameComponents.hasOwnProperty(key)) if (typeof this.gameComponents[key].init === 'function') this.gameComponents[key].init();
+		for (const key in this.components) if (this.components.hasOwnProperty(key)) if (typeof this.components[key].init === 'function') this.components[key].init();
 	};
 	onPlay() {
-		for (const key in this.gameComponents) this.gameComponents[key].play();
+		for (const key in this.components) this.components[key].play();
 	};
 	onPause() {
-		for (const key in this.gameComponents) this.gameComponents[key].pause();
+		for (const key in this.components) this.components[key].pause();
 	};
 	onStop() {
-		console.log('');
-		for (const key in this.gameComponents) this.gameComponents[key].stop();
+		console.log(this+' stop');
+		for (const key in this.components) this.components[key].stop();
 	};
 	remove() {
-		for (const key in this.gameComponents) this.gameComponents[key].remove();
+		for (const key in this.components) this.components[key].remove();
 	}
 	triggerAction(action) {
 		if (this.owner) if (typeof this.owner.triggerAction === 'function') {
@@ -1128,35 +1133,39 @@ class gmUniversal extends gtModule {
 
 		),
 	}; */
-	gameComponents = {
-		status: new gtUIBinding(
+	gameUI = {
+		/* status: new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
 			{
 				containerID: '',
-
+				selfID: '',
+				displayName: '',
+				value: '',
 			},
 			UIBindingTypeTemplate.STRING,
 			ValidationFunction.STRING,
 			''
-		),
+		), */
+	};
+	components = {
 		globalTimer: new gtComponent(
 			this,
 			3,
 			'game_ui',
 			'global_timer_container',
 			'global_timer',
-			UIBindingTypeTemplate.SIMPLE,
+			/* GameComponentTypeTemplate.GLOBALTIMER, */UIBindingTypeTemplate.SIMPLE,
 			'Game Timer',
 			()=>{
 				//console.log('play ');
 			},
 			()=>{
-				const comp = this.gameComponents.globalTimer;
+				const comp = this.components.globalTimer;
 				//comp.uiBinding.setValue(formatStringFromTimeArray(formatTimeFromSecs(comp.timer.getElapsed())));
 				comp.updateValue(comp.timer.getElapsed());
 				console.log(comp.timer.getElapsed());
-			},//.bind(this.gameComponents.globalTimer),
+			},//.bind(this.components.globalTimer),
 			()=>{
 				//console.log('stop ');
 			},
@@ -1200,7 +1209,7 @@ class gmTDM extends gtModule {
 		//SHOW A ROLLING RESPAWN TIMER!
 		//SHOW A COUNT OF HOW MANY ARE ALLOWED TO SPAWN!
 	};
-	gameState = {
+	components = {
 		
 	};
 }
@@ -1308,7 +1317,7 @@ class gmKOTH extends gtModule {
 	gameUI = {
 
 	};
-	gameState = {
+	components = {
 		
 	};
 }
@@ -1427,7 +1436,7 @@ class gmDisarm extends gtModule {
 	gameUI = {
 
 	};
-	gameState = {
+	components = {
 		
 	};
 }
@@ -1480,7 +1489,7 @@ class gm3T extends gtModule {
 	gameUI = {
 
 	};
-	gameState = {
+	components = {
 		
 	};
 }
@@ -1495,7 +1504,7 @@ class gmTemplate extends gtModule {
 	gameUI = {
 
 	};
-	gameState = {
+	components = {
 		
 	};
 }
