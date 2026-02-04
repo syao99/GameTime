@@ -65,14 +65,12 @@ extractObj = (source) => {
 }
 setObjData = (source, destination) => {
 	Object.keys(source).forEach(key => {
-		//console.log(source);
 		if (typeof destination[key].setValue === 'function')
 		destination[key].setValue(source[key]);
 	});
 }
 resetObjData = (destination) => {
 	Object.keys(destination).forEach(key => {
-		//console.log(destination);
 		if (typeof destination[key].setToDefault === 'function')
 		destination[key].setToDefault();
 	});
@@ -398,9 +396,9 @@ class gtTimer {
 		isCountingDown = true,
 		name = 'timer',
 		startActive = false,
-		onStart = () => {},// console.log('onStart'); },
-		onTick = () => {},// console.log('onTick' + deltaTime); },
-		onEnd = () => {},// console.log('onEnd'); }
+		onStart = () => {},
+		onTick = () => {},
+		onEnd = () => {},
 	) {
 		this.owner = owner;
 		this.duration = duration;
@@ -513,9 +511,6 @@ class gtUIBinding {
 		buttonOnClick = () => {},
 		onValueChange = () => {},
 		buttonClickHold = false,
-		// buttonOnPress = () => {},
-		// buttonOnRelease = () => {},
-		//updateTarget,
 	) {
 		this.owner = owner;
 		this.valueSource = valueSource;
@@ -526,7 +521,6 @@ class gtUIBinding {
 		this.buttonOnClick = buttonOnClick;
 		this.onValueChange = onValueChange;
 		this.buttonClickHold = buttonClickHold;
-		//this.updateTarget = updateTarget;
 
 		this.hostElem;
 		this.thisElem;
@@ -538,7 +532,6 @@ class gtUIBinding {
 		if (this.hostElem) {
 			this.hostElem.insertAdjacentHTML('beforeend', this.template(this.templateParams));
 			this.thisElem = $id(this.templateParams.selfID);
-			//if (!this.thisElem) console.log('No selfID for HTML element: '+this.templateParams.selfID)
 			this.containerElem = $id(this.templateParams.containerID);
 			if (this.valueSource == UIValueSource.MULTIVALUE) {
 				this.thisElem = [];
@@ -557,6 +550,8 @@ class gtUIBinding {
 			}
 			if (!buttonClickHold && this.thisElem/*  && isButton(thisElem) */) this.thisElem.addEventListener('click', this.buttonOnClick);
 		}
+		if (!this.hostElem) console.error('No valid hostElem in '+this);
+		if (!this.thisElem) console.error('No valid thisElem in '+this);
 	}
 	setValue(newValue) {
 		this.lastValue = newValue;
@@ -613,8 +608,6 @@ class gtUIBinding {
 					break;
 				}
 			}
-			//console.log('getValue: ')
-			//console.log(newVal);
 			return newVal;
 		}
 		switch (this.valueSource) {
@@ -680,14 +673,11 @@ class gtConfigManager {
 	loadPresets() {
 		this.presets = JSON.parse(localStorage.getItem('gtPresets'));
 		if (!this.presets) this.presets = [];//DefaultPresets; // DefaultPresets is not returning empty array when it's supposed to.
-		// init button templates
-		//console.log(this.presets);
 		for (const item of this.presetUI) {
 			item.remove();
 		};
 		this.presetUI = [];
 		for (let i = 0; i < this.presets.length; i++) {
-			//console.log(this.presets.length);
 			let currentPresetUIBinding = new gtUIBinding(
 				this,
 				UIBindingTypeValueSource.INNERTEXT,
@@ -699,7 +689,6 @@ class gtConfigManager {
 				ValidationFunction.NONE,
 				'game_presets'
 			);
-			//console.log(this.presets[i].universal.gameName);
 			currentPresetUIBinding.thisElem.addEventListener('click', () => this.presetClick(i, currentPresetUIBinding.thisElem));
 			this.presetUI.push(currentPresetUIBinding);
 		};
@@ -754,7 +743,6 @@ class gtConfigManager {
 		this.cancelTimeout();
 		this.savePreset();
 		console.log('copy preset');
-		//console.log(JSON.stringify(this.getCurrentPreset()));
 		const text = JSON.stringify(this.getCurrentPreset());
 		navigator.clipboard.writeText(text);
 	}
@@ -781,7 +769,7 @@ class gtConfigManager {
 	saveTimeoutHandle;
 	cancelTimeout() { if (this.saveTimeoutHandle) clearTimeout(this.saveTimeoutHandle); }
 	onUpdateValue() {
-		console.log('on update value');
+		console.log('config manager on update value');
 		this.cancelTimeout();
 		this.saveTimeoutHandle = setTimeout(() => {
 			console.log('on save timer exec.');
@@ -818,7 +806,6 @@ class gtGameManager {
 	updatePlayBtns() {
 		for (let elem of $$('#game_controls .hideable')) {
 			elem.classList.add('hide');
-			//console.log(elem);
 		}
 		switch (this.gameState) {
 			case GameState.PLAYING:
@@ -834,25 +821,12 @@ class gtGameManager {
 				$id('btn_start').classList.remove('hide');
 			break;
 		}
-
-		/* const playPauseBtnText = $('#btn_start_pause .editable');
-		const playPauseBtnIcon = $('#btn_start_pause .fa');
-		if (usePause) {
-			playPauseBtnIcon.classList.remove('fa-play');
-			playPauseBtnIcon.classList.add('fa-pause');
-		}
-		else {
-			playPauseBtnIcon.classList.remove('fa-pause');
-			playPauseBtnIcon.classList.add('fa-play');
-		}
-		playPauseBtnText.innerText = showText; */
 	}
 	initPlay() {
 		//init before game can play, i.e. data access and such
 		this.updatePlayBtns();
 		this.universal.onInitPlay();
 		this.gametypeSpecific.onInitPlay();
-		//console.log('init play');
 	}
 	play() {
 		this.gameState = GameState.PLAYING;
@@ -880,13 +854,9 @@ class gtGameManager {
 	}
 	updateGametypeSpecific() {
 		let value = this.universal.configUI.gameType.getValue();
-		//console.log(value);
 		let type = getKeyByValue(ObjectiveType, value);
-		//console.log(type);
 		for (let binding in this.gametypeSpecific.configUI) if (typeof this.gametypeSpecific.configUI[binding].remove === 'function') this.gametypeSpecific.configUI[binding].remove();
 		this.gametypeSpecific = ObjectiveTypeClass[type](this);
-		//console.log(this.gametypeSpecific);
-		//console.log(ObjectiveTypeClass[type](this));
 	}
 	getCompleteConfig() { return { universal: extractObj(this.universal.configUI), gametypeSpecific: extractObj(this.gametypeSpecific.configUI) } };
 	setCompleteConfig(config) {
@@ -981,7 +951,6 @@ class gtComponent {
 	};
 	stop() {
 		this.timer.stop();
-		//this.remove();
 		console.log(this.componentID+' exec stop');
 	};
 	triggerAction(action) {
@@ -1037,7 +1006,7 @@ class gtModule {
 class gmUniversal extends gtModule {
 	constructor(owner) {
 		super(owner);
-	}
+	};
 	configUI = {
 		gameName: new gtUIBinding(
 			this,
@@ -1121,32 +1090,20 @@ class gmUniversal extends gtModule {
 			'setup_controls',
 		), */
 	};
-	/* gameState = {
-		score: [0,0],
-		time: 0,
-	};
 	gameUI = {
-		score: new gtUIBinding(
-
-		),
-		time: new gtUIBinding(
-
-		),
-	}; */
-	gameUI = {
-		/* status: new gtUIBinding(
+		status: new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
 			{
-				containerID: '',
-				selfID: '',
-				displayName: '',
-				value: '',
+				containerID: 'status_container',
+				selfID: 'status',
+				displayName: 'Status Indicator',
+				value: 'Standby',
 			},
-			UIBindingTypeTemplate.STRING,
+			UIBindingTypeTemplate.SIMPLE,
 			ValidationFunction.STRING,
-			''
-		), */
+			'game_ui',
+		),
 	};
 	components = {
 		globalTimer: new gtComponent(
