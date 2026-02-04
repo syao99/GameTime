@@ -22,6 +22,30 @@ if (!('clamp' in Math)) Math.clamp = function(val, min, max) {
 	else return val;
 }
 Array.prototype.isValidIndex = function(index) { return (index in this) }
+Array.prototype.sum = function(selector) {
+	if (typeof selector !== 'function') {
+		selector = function(item) { return item; }
+	}
+	let sum = 0;
+	for (let i = 0; i < this.length; i++) {
+		sum += parseFloat(selector(this[i]));
+	}
+	return sum;
+}
+Array.prototype.highestIndexes = function() {
+	let maxVal = -1;
+	let maxIndex = [0];
+	for (let i = 0; i < this.length; i++) {
+		if (this[i] > maxVal) {
+			maxVal = this[i];
+			maxIndex = [i];
+		}
+		else if (this[i] === maxVal) {
+			maxIndex.push(i);
+		}
+	}
+	return maxIndex;
+}
 const $ = document.querySelector.bind(document);
 const $$ = document.querySelectorAll.bind(document);
 const $id = document.getElementById.bind(document);
@@ -1451,22 +1475,25 @@ class gm3T extends gtModule {
 	};
 }
 
+/*
+ * gmTemplate - Developer Reference Template
+ * Copy this when creating a new game mode. See CLAUDE.md for full instructions.
+ *
 class gmTemplate extends gtModule {
 	constructor(owner) {
 		super(owner);
 	}
 	configUI = {
-
+		// UI bindings for config screen options
 	};
 	gameUI = {
-
+		// UI bindings for gameplay display elements
 	};
 	components = {
-		
+		// gtComponent instances for timers/actions
 	};
 }
-
-//etc.
+*/
 
 // 05 app
 
@@ -1487,4 +1514,4 @@ class gtApp {
 
 let app = new gtApp();
 
-document.addEventListener('DOMContentLoaded', app.init());
+document.addEventListener('DOMContentLoaded', () => app.init());

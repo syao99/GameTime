@@ -10,8 +10,7 @@
 GameTime3/
 ├── index.html              # Main HTML entry point
 ├── js/
-│   ├── gt.js               # Main application (~1500 lines)
-│   └── helpers.js          # Helper utilities and prototypes
+│   └── gt.js               # Main application (~1500 lines)
 ├── css/
 │   ├── styles.css          # Application styles
 │   ├── reset.css           # CSS reset
@@ -41,14 +40,13 @@ GameTime3/
 ```
 gtTimer           - Countdown/up timer management
 gtUIBinding       - UI abstraction layer with DOM binding
-gtComponent       - Timer + UI integration (extends gtUIBinding)
+gtComponent       - Timer + UI integration
 gtModule          - Base class for game mode configs
   ├── gmUniversal - Universal game settings (teams, timers, scores)
   ├── gmTDM       - Team Deathmatch
   ├── gmKOTH      - King of the Hill / Outpost
   ├── gmDisarm    - Bomb Disarm mode
-  ├── gm3T        - Trouble in Traitor Town
-  └── gmTemplate  - Template for new modes
+  └── gm3T        - Trouble in Traitor Town
 gtConfigManager   - Preset CRUD, localStorage persistence
 gtGameManager     - Game state control (STOPPED/PLAYING/PAUSED)
 gtApp             - Top-level application controller
@@ -56,11 +54,11 @@ gtApp             - Top-level application controller
 
 ### Key Enums & Constants
 
-Located at top of [gt.js](js/gt.js) (~line 119):
+Located at top of [gt.js](js/gt.js) (~line 140):
 
 - **GameState:** STOPPED, PLAYING, PAUSED
 - **ObjectiveType:** NONE, TDM, HILLPOST, DISARM, TTT
-- **Team:** RED, BLUE, GREEN, YELLOW (expandable)
+- **Team:** RED, BLUE, GREEN, YELLOW (expandable via single enum edit)
 - **AppPage:** LOAD, CONFIG, GAME
 - **TriggerType:** START, UPDATECOARSE, UPDATEFINE, BEGINACTION, ENDACTIONSUCCESS, ENDACTIONFAILURE
 
@@ -80,9 +78,15 @@ const $id = document.getElementById.bind(document);
 ```
 
 ### Extended Prototypes
-- `HTMLElement.prototype.show() / .hide()` - Toggle visibility via 'hide' class
-- `Math.clamp(val, min, max)` - Number clamping
-- `String.prototype.contains()` - Substring check
+```javascript
+HTMLElement.prototype.show()         // Remove 'hide' class
+HTMLElement.prototype.hide()         // Add 'hide' class
+Math.clamp(val, min, max)           // Number clamping
+String.prototype.contains()          // Substring check
+Array.prototype.isValidIndex(i)      // Index bounds check
+Array.prototype.sum(selector?)       // Sum values (optional selector fn)
+Array.prototype.highestIndexes()     // Find indices of max value(s)
+```
 
 ### Value Extraction Pattern
 ```javascript
@@ -94,13 +98,13 @@ resetObjData(obj)      // Reset to defaults with setToDefault()
 ### UI Binding Templates
 Located in `UIBindingTypeTemplate` object. Templates generate HTML strings from params:
 ```javascript
-UIBindingTypeTemplate.STRING(params)     // Text input
-UIBindingTypeTemplate.RANGEDINT(params)  // Number input
-UIBindingTypeTemplate.BOOL(params)       // Checkbox switch
-UIBindingTypeTemplate.SELECT(params)     // Dropdown select
-UIBindingTypeTemplate.TIMEMMSS(params)   // MM:SS time input
-UIBindingTypeTemplate.TIMEHHMMSS(params) // HH:MM:SS time input
-UIBindingTypeTemplate.CHECKBOXES(params) // Multiple checkboxes
+UIBindingTypeTemplate.STRING(params)         // Text input
+UIBindingTypeTemplate.RANGEDINT(params)      // Number input
+UIBindingTypeTemplate.BOOL(params)           // Checkbox switch
+UIBindingTypeTemplate.SELECT(params)         // Dropdown select
+UIBindingTypeTemplate.TIMEMMSS(params)       // MM:SS time input
+UIBindingTypeTemplate.TIMEHHMMSS(params)     // HH:MM:SS time input
+UIBindingTypeTemplate.TEAMCHECKBOXES(params) // Team checkbox set (auto-populates from Team enum)
 ```
 
 ## Application Flow
@@ -123,7 +127,7 @@ UIBindingTypeTemplate.CHECKBOXES(params) // Multiple checkboxes
     countdown: [seconds, minutes],
     timeLimit: [seconds, minutes, hours],
     scoreLimit: number,
-    teamsInPlay: [Team.RED, Team.BLUE, ...]  // Active teams
+    teamsInPlay: string[]  // e.g., ['Red', 'Blue']
   },
   gametypeSpecific: { /* mode-specific settings */ }
 }
@@ -136,9 +140,9 @@ UIBindingTypeTemplate.CHECKBOXES(params) // Multiple checkboxes
 ## Phase 1: Core Team System (CRITICAL)
 
 ### 1.1 Expand Team Enum
-**File:** [gt.js:125-130](js/gt.js#L125-L130)
-**Current:** Hard-coded RED and BLUE only
-**Required:** Support 4 teams that can be easily expanded
+**File:** [gt.js](js/gt.js) - Team const (~line 145)
+**Current:** Hard-coded RED and BLUE only (GREEN/YELLOW commented out)
+**Required:** Uncomment to support 4 teams
 
 ```javascript
 const Team = Object.freeze({
@@ -151,35 +155,60 @@ const Team = Object.freeze({
 
 ### 1.2 Add Teams In Play Config (Universal)
 **File:** [gt.js](js/gt.js) - `gmUniversal.configUI`
-**Task:** Add a "Teams In Play" checkbox set in universal config that determines which teams are active for all game modes
+**Task:** Add "Teams In Play" checkbox set that determines which teams are active for the game session
 
-**Implementation:**
-1. Create new `UIBindingTypeTemplate.TEAMCHECKBOXES` that auto-populates from Team enum
-2. Add `teamsInPlay` binding to `gmUniversal.configUI`
-3. Store as array of active team values
+**Requirements:**
+- Checkbox for each team in Team enum
+- Auto-populates from Team enum (no hardcoding)
+- Stored as array of team value strings
+- All other team-related UI filters based on this selection
 
-### 1.3 Create Dynamic Team Checkbox Template
+### 1.3 Fix/Implement TEAMCHECKBOXES Template
 **File:** [gt.js](js/gt.js) - `UIBindingTypeTemplate`
-**Task:** Add template that generates checkboxes from Team enum automatically
+**Status:** Previous CHECKBOXES template was incomplete (binding issues)
+
+**Implementation needs:**
+1. Template that generates checkboxes from Team enum
+2. `gtUIBinding.getValue()` support for extracting multiple checked values
+3. `gtUIBinding.setValue()` support for setting multiple checkboxes
+4. CSS class per checkbox for team color styling (e.g., `team-red`, `team-blue`)
 
 ```javascript
 TEAMCHECKBOXES: (params) => `
     <div id='${params.containerID}' class='line-item'>
         <h4>${params.displayName}</h4>
-        <ul>
+        <ul id='${params.selfID}'>
         ${Object.values(Team).map(team =>
-            `<label class='wb wb-check'>${team}<input type='checkbox' value='${team}' ${params.value.includes(team) ? 'checked' : ''} /></label>`
+            `<label class='wb wb-check team-${team.toLowerCase()}'>${team}
+            <input type='checkbox' name='${params.selfID}' value='${team}'
+            ${params.value.includes(team) ? 'checked' : ''} /></label>`
         ).join('')}
         </ul>
     </div>
 `
 ```
 
-### 1.4 Convert "Usable By Teams" to Checkboxes
+### 1.4 Convert "Usable By Teams" to Filtered Checkboxes
 **Files:** `gmKOTH`, `gmDisarm` in [gt.js](js/gt.js)
 **Current:** Dropdown with single selection
-**Required:** Checkbox set allowing multiple team selection
-**Note:** Filter options based on `teamsInPlay` from universal config
+**Required:**
+- Checkbox set allowing multiple team selection
+- **MUST filter to only show teams from "Teams In Play"** (universal config)
+- Teams not in play should not appear as options
+
+### 1.5 Data Flow for Active Teams
+**Decision:** Use helper method on gtGameManager for clean access
+
+```javascript
+// In gtGameManager
+getActiveTeams() {
+    return this.universal.configUI.teamsInPlay.getValue();
+}
+```
+
+Game modes access via: `this.owner.getActiveTeams()`
+
+---
 
 ## Phase 2: Game Mode Implementations
 
@@ -188,79 +217,95 @@ TEAMCHECKBOXES: (params) => `
 **Tasks:**
 - Verify global timer works correctly
 - Ensure countdown → game timer transition works
+- No team system needed
 
 ### 2.2 Team Deathmatch (TDM)
-**File:** [gt.js:1133-1172](js/gt.js#L1133-L1172)
+**File:** [gt.js](js/gt.js) - `gmTDM` class
 **Required Features:**
-1. **Rolling Respawn Timer** - Players respawn in groups at intervals
+
+1. **Rolling Respawn Timer**
+   - Players respawn in groups at the interval (not individually)
    - Add `gtComponent` for respawn timer display
    - Visual/audio cue when respawn wave occurs
-2. **Teams In Play** - Inherits from universal config
+   - Show wave count
+
+2. **Teams In Play** - Inherited from universal config
+
 3. **Game UI:**
-   - Display rolling respawn countdown
-   - Show respawn wave count
+   - Rolling respawn countdown timer
+   - Respawn wave counter
    - Per-team score display
 
 ### 2.3 Hill/Outpost (KOTH)
-**File:** [gt.js:1174-1280](js/gt.js#L1174-L1280)
+**File:** [gt.js](js/gt.js) - `gmKOTH` class
 **Required Features:**
-1. Fix `usableByTeams` to use checkbox system
-2. Fix `startingTeam` dropdown to auto-populate from active teams
+
+1. **Fix usableByTeams** - Convert to filtered checkbox system
+2. **Fix startingTeam** - Dropdown auto-populated from active teams + "None"
 3. **Game UI:**
-   - Capture progress bar per team
+   - Capture progress bar
    - Current owner display
-   - Action buttons for each usable team to capture
+   - **One CAPTURE button per usable team** with CSS class for team color
+   - Capture mechanics:
+     - Team can capture if objective is neutral OR owned by another team
+     - Cannot capture own objective
+     - Same pattern as Disarm arm/disarm logic
 
 ### 2.4 Disarm
-**File:** [gt.js:1282-1399](js/gt.js#L1282-L1399)
+**File:** [gt.js](js/gt.js) - `gmDisarm` class
 **Required Features:**
-1. Fix `usableByTeams` to use checkbox system
-2. **Game UI:**
-   - ARM button for each team in `usableByTeams`
-   - DISARM button (for defending team)
-   - Armed countdown timer
+
+1. **Fix usableByTeams** - Convert to filtered checkbox system
+
+2. **Game UI - ARM action:**
+   - **One ARM button per allowed team** (for score tracking)
+   - Button has CSS class for team color styling (e.g., `btn-team-red`)
+   - When armed, records which team armed it
+
+3. **Game UI - DISARM action:**
+   - Available to non-arming teams only
+   - OR if armed by a different allowed team than the one attempting disarm
+   - Example: If Red arms, Blue can disarm. If Blue then arms, Red can disarm.
+
+4. **Timers:**
+   - Armed countdown timer (time until detonation)
    - Progress bars for arm/disarm actions
 
 ### 2.5 Trouble in Traitor Town (TTT)
-**File:** [gt.js:1401-1452](js/gt.js#L1401-L1452)
+**File:** [gt.js](js/gt.js) - `gm3T` class
 **Required Features:**
-1. **Role Generation:**
-   - Use `Math.random()` to assign roles based on config
-   - Roles: Innocent, Traitor, Sheriff
-   - Shuffle algorithm for fair distribution
-2. **Game UI:**
-   - "Hold to View Role" button (shows role while pressed, hides on release)
-   - "Next Player" button (advances to next player's turn)
-   - Current player indicator (Player 1 of N)
-   - No team system needed for this mode
 
-**Implementation Notes:**
-```javascript
-// Role generation pseudocode
-generateRoles(totalPlayers, traitorCount, sheriffCount) {
-    const roles = [];
-    for (let i = 0; i < traitorCount; i++) roles.push('Traitor');
-    for (let i = 0; i < sheriffCount; i++) roles.push('Sheriff');
-    while (roles.length < totalPlayers) roles.push('Innocent');
-    return shuffleArray(roles);  // Fisher-Yates shuffle
-}
-```
+1. **No team system** - This mode doesn't use teams
+
+2. **Role Generation:**
+   ```javascript
+   generateRoles(totalPlayers, traitorCount, sheriffCount) {
+       const roles = [];
+       for (let i = 0; i < traitorCount; i++) roles.push('Traitor');
+       for (let i = 0; i < sheriffCount; i++) roles.push('Sheriff');
+       while (roles.length < totalPlayers) roles.push('Innocent');
+       return shuffleArray(roles);  // Fisher-Yates shuffle
+   }
+   ```
+
+3. **Game UI:**
+   - **"Hold to View Role" button** - Shows role ONLY while pressed, hides on release
+     - Use `mousedown`/`touchstart` to show
+     - Use `mouseup`/`touchend`/`mouseleave` to hide
+   - **"Next Player" button** - Advances to next player's turn
+   - **Current player indicator** - "Player 3 of 10"
+   - Roles generated once at game start, shuffled order
+
+---
 
 ## Phase 3: Bug Fixes
 
 ### 3.1 Fix UINT Validation Function
-**File:** [gt.js:362-366](js/gt.js#L362-L366)
+**File:** [gt.js](js/gt.js) - `ValidationFunction.UINT`
 **Issue:** Missing return statement
-```javascript
-// Current (broken)
-UINT: (newValue, oldValue) => {
-    let newNumber = ValidationFunction.NUMBER(newValue, oldValue);
-    if (newNumber < 0) return 0;
-    newNumber = Math.round(newNumber);
-    // Missing return!
-}
 
-// Fixed
+```javascript
+// Fixed version
 UINT: (newValue, oldValue) => {
     let newNumber = ValidationFunction.NUMBER(newValue, oldValue);
     if (newNumber < 0) return 0;
@@ -268,14 +313,15 @@ UINT: (newValue, oldValue) => {
 }
 ```
 
-### 3.2 Fix/Remove setNestedValue()
-**File:** [gt.js:33-41](js/gt.js#L33-L41)
-**Issue:** Commented out due to bugs (mutates keys array with .pop())
-**Decision:** Remove if unused, or fix by cloning keys array first
+### 3.2 Remove setNestedValue()
+**File:** [gt.js](js/gt.js)
+**Decision:** Remove commented-out function (has bugs, not used)
 
 ### 3.3 Clean up Alpine.js remnants
-**File:** [index.html:19](index.html#L19)
-**Task:** Remove commented Alpine.js import
+**File:** [index.html](index.html)
+**Task:** Remove commented Alpine.js import line
+
+---
 
 ## Phase 4: Code Quality
 
@@ -284,9 +330,10 @@ UINT: (newValue, oldValue) => {
 - Wrap clipboard API calls in try/catch
 - Add fallback for unsupported browsers
 
-### 4.2 gtUIBinding Improvements
-- Add support for multi-checkbox value extraction
-- Improve MULTIVALUE handling for checkbox sets
+### 4.2 gtUIBinding Multi-Checkbox Support
+- Add `UIValueSource.MULTICHECKED` for checkbox groups
+- Implement `getValue()` logic to collect all checked values
+- Implement `setValue()` logic to set multiple checkboxes
 
 ---
 
@@ -294,27 +341,31 @@ UINT: (newValue, oldValue) => {
 
 ## Adding a New Team
 
-1. **Edit Team enum** in [gt.js:125](js/gt.js#L125):
+**Only 1 step required:**
+
+1. **Edit Team enum** in [gt.js](js/gt.js):
 ```javascript
 const Team = Object.freeze({
     RED: 'Red',
     BLUE: 'Blue',
     GREEN: 'Green',
     YELLOW: 'Yellow',
-    PURPLE: 'Purple',  // New team
+    PURPLE: 'Purple',  // ← Add new team here
 });
 ```
 
-2. **Add team color CSS** in [styles.css](css/styles.css):
+2. **Optional: Add team color CSS** in [styles.css](css/styles.css):
 ```css
-.team-purple { background-color: #800080; }
+.team-purple, .btn-team-purple {
+    --team-color: #800080;
+}
 ```
 
-3. No other changes needed - all team dropdowns and checkboxes auto-populate from the enum.
+All team checkboxes and dropdowns auto-populate from the enum - no other code changes needed.
 
 ## Adding a New Game Mode
 
-1. **Add to ObjectiveType enum** in [gt.js:143](js/gt.js#L143):
+### Step 1: Add to ObjectiveType enum
 ```javascript
 const ObjectiveType = Object.freeze({
     // ... existing
@@ -322,25 +373,66 @@ const ObjectiveType = Object.freeze({
 });
 ```
 
-2. **Create game mode class** extending `gtModule`:
+### Step 2: Create game mode class
+Copy this template and customize:
+
 ```javascript
 class gmNewMode extends gtModule {
     constructor(owner) {
         super(owner);
     }
+
+    // Config screen options
     configUI = {
-        // UI bindings for config options
+        exampleOption: new gtUIBinding(
+            this,
+            UIValueSource.VALUE,
+            {
+                containerID: 'c_example_option',
+                selfID: 'example_option',
+                displayName: 'Example Option',
+                value: 10,
+            },
+            UIBindingTypeTemplate.RANGEDINT,
+            ValidationFunction.UINT,
+            'gamemode_typespecific',
+        ),
     };
+
+    // Gameplay display elements
     gameUI = {
-        // UI bindings for gameplay display
+        // Add gtUIBinding instances for game screen
     };
+
+    // Timers and action components
     components = {
-        // gtComponent instances for timers/actions
+        // Add gtComponent instances
     };
+
+    // Optional: Override lifecycle hooks
+    onInitPlay() {
+        super.onInitPlay();
+        // Custom initialization
+    }
+
+    onPlay() {
+        super.onPlay();
+        // Custom play logic
+    }
+
+    onPause() {
+        super.onPause();
+        // Custom pause logic
+    }
+
+    onStop() {
+        super.onStop();
+        // Custom stop/reset logic
+    }
 }
 ```
 
-3. **Register in ObjectiveTypeClass** at [gt.js:151](js/gt.js#L151):
+### Step 3: Register in ObjectiveTypeClass
 ```javascript
 const ObjectiveTypeClass = Object.freeze({
     // ... existing
@@ -350,9 +442,29 @@ const ObjectiveTypeClass = Object.freeze({
 
 ## Adding a New UI Binding Type
 
-1. **Add to UIBindingType enum** at [gt.js:183](js/gt.js#L183)
+1. **Add to UIBindingType enum** (~line 200)
 2. **Add value source mapping** in `UIBindingTypeValueSource`
 3. **Add HTML template** in `UIBindingTypeTemplate`
+4. **If needed:** Add handling in `gtUIBinding.getValue()` and `setValue()`
+
+---
+
+## Design Decisions Log
+
+### Team Action Philosophy
+For objectives where multiple teams can interact (KOTH capture, Disarm arm/disarm):
+- **One action button per allowed team** - enables proper score tracking
+- **Cannot act on own state** - can't capture what you own, can't disarm what you armed
+- **CSS classes for team colors** - `btn-team-red`, `team-blue`, etc.
+
+### Data Flow
+- Game modes access active teams via `this.owner.getActiveTeams()`
+- Prefer read-only access where possible
+- Avoid memory copies when iterating Team enum
+
+### Usable By Teams Filtering
+- Mode-specific "Usable By Teams" checkboxes only show teams from universal "Teams In Play"
+- If a team is removed from "Teams In Play", it's automatically excluded from mode options
 
 ---
 
