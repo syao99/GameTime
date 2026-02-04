@@ -58,12 +58,28 @@ ul li {
 	display: block !important;
 }
 
-input, select, button, textarea, .wb input {
+input, select, button, textarea {
 	background-color: var(--color-bg2);
 	color: var(--color-elem1);
 	border: 0 none;
-	padding: 1rex;
 	cursor: pointer;
+}
+
+input, select, textarea {
+	padding: 0.4rem 0.5rem;
+}
+
+button {
+	padding: 0.5rem 1rem;
+}
+
+.wb-switch input {
+	padding: 3px;
+}
+
+.wb-check input,
+.wb-radio input {
+	padding: 0;
 }
 
 .wb input:checked {
