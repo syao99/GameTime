@@ -1482,10 +1482,6 @@ class gtApp {
 	init() {
 		this.configManager = new gtConfigManager(this);
 		this.gameManager = new gtGameManager(this);
-		// dev shortcuts! Todo: remove!
-		this.configManager.delAll();
-		this.configManager.newPreset();
-		this.configManager.goToPlay();
 	}
 }
 
