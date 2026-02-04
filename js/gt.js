@@ -296,7 +296,7 @@ const UIBindingTypeTemplate = Object.freeze({
 		`,
 	SIMPLE: (params) =>
 		`
-		<${params.tag} id='${params.selfID}'>${params.value}</${params.tag}>
+		<div id='${params.containerID}'><${params.tag} id='${params.selfID}'>${params.value}</${params.tag}></div>
 		`,
 });
 
@@ -434,6 +434,7 @@ class gtTimer {
 
 		this.elapsed = 0;
 		this.interval = null;
+		this.completedNaturally = false;
 		if (startActive) this.play();
 	}
 	getElapsed() {
@@ -442,7 +443,12 @@ class gtTimer {
 	}
 	tick() {
 		this.onTick();
-		if (this.elapsed >= this.duration) this.triggerAction(TriggerAction.STOP);
+		if (this.elapsed >= this.duration) {
+			this.completedNaturally = true;
+			this.pause();
+			this.onEnd();
+			return;
+		}
 		this.elapsed++;
 	}
 	play() {
@@ -460,7 +466,7 @@ class gtTimer {
 	stop() {
 		this.pause();
 		this.reset();
-		this.onEnd();
+		// Don't call onEnd if manually stopped - only tick() calls onEnd on natural completion
 	}
 	triggerAction(action) {
 		if (this.owner) if (typeof this.owner.triggerAction === 'function') {
@@ -471,6 +477,7 @@ class gtTimer {
 	}
 	reset() {
 		this.elapsed = 0;
+		this.completedNaturally = false;
 	}
 	playFromStart() {
 		this.stop();
@@ -965,6 +972,12 @@ class gtComponent {
 	updateValue(newValue) {
 		this.uiBinding.setValue(newValue);
 	};
+	setDuration(newDuration) {
+		this.initValue = newDuration;
+		if (this.timer) {
+			this.timer.duration = newDuration;
+		}
+	};
 	play() {
 		this.timer.play();
 		console.log(this.componentID+' exec play');
@@ -1030,7 +1043,16 @@ class gtModule {
 class gmUniversal extends gtModule {
 	constructor(owner) {
 		super(owner);
+		this.isCountingDown = false;
+		this.gameStarted = false;
 	};
+
+	// Hooks for visual/audio cues - override these or assign functions
+	onCountdownTick = (secondsRemaining) => {};
+	onCountdownEnd = () => {};
+	onGameTimerTick = (secondsRemaining) => {};
+	onGameTimerEnd = () => {};
+
 	configUI = {
 		gameName: new gtUIBinding(
 			this,
@@ -1068,7 +1090,7 @@ class gmUniversal extends gtModule {
 				containerID: 'c_countdown',
 				selfID: 'countdown',
 				displayName: 'Countdown',
-				value: [0,5],
+				value: [5, 0],
 			},
 			UIBindingTypeTemplate.TIMEMMSS,
 			ValidationFunction.NONE,
@@ -1081,7 +1103,7 @@ class gmUniversal extends gtModule {
 				containerID: 'c_time_limit',
 				selfID: 'time_limit',
 				displayName: 'Time Limit',
-				value: [0,10,0],
+				value: [0, 10, 0],
 			},
 			UIBindingTypeTemplate.TIMEHHMMSS,
 			ValidationFunction.NONE,
@@ -1114,44 +1136,189 @@ class gmUniversal extends gtModule {
 			'setup_controls',
 		), */
 	};
-	gameUI = {
-		status: new gtUIBinding(
+
+	gameUI = {};
+
+	components = {};
+
+	// Create components dynamically during init (not at class instantiation)
+	createComponents() {
+		const self = this;
+
+		// Status display
+		this.gameUI.status = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
 			{
 				containerID: 'status_container',
 				selfID: 'status',
-				displayName: 'Status Indicator',
-				value: 'Standby',
+				displayName: 'Status',
+				value: 'Ready',
+				tag: 'div',
 			},
 			UIBindingTypeTemplate.SIMPLE,
 			ValidationFunction.STRING,
 			'game_ui',
-		),
-	};
-	components = {
-		globalTimer: new gtComponent(
+		);
+
+		// Countdown timer component
+		this.components.countdownTimer = new gtComponent(
 			this,
-			3,
+			0,
+			'game_ui',
+			'countdown_timer_container',
+			'countdown_timer',
+			UIBindingTypeTemplate.SIMPLE,
+			'Countdown',
+			() => {}, // onStart
+			() => {   // onTick
+				const comp = self.components.countdownTimer;
+				const remaining = comp.timer.getElapsed();
+				// Format as MM:SS
+				const formatted = formatStringFromTimeArray(formatTimeFromSecs(remaining, 2));
+				comp.updateValue(formatted);
+				self.gameUI.status.setValue('Starting in...');
+				self.onCountdownTick(remaining);
+			},
+			() => {   // onEnd - countdown finished, start game
+				self.onCountdownEnd();
+				self.startGameTimer();
+			},
+		);
+
+		// Main game timer component
+		this.components.globalTimer = new gtComponent(
+			this,
+			0,
 			'game_ui',
 			'global_timer_container',
 			'global_timer',
-			/* GameComponentTypeTemplate.GLOBALTIMER, */UIBindingTypeTemplate.SIMPLE,
+			UIBindingTypeTemplate.SIMPLE,
 			'Game Timer',
-			()=>{
-				//console.log('play ');
+			() => {}, // onStart
+			() => {   // onTick
+				const comp = self.components.globalTimer;
+				const remaining = comp.timer.getElapsed();
+				// Format as HH:MM:SS
+				const formatted = formatStringFromTimeArray(formatTimeFromSecs(remaining, 3));
+				comp.updateValue(formatted);
+				self.onGameTimerTick(remaining);
 			},
-			()=>{
-				const comp = this.components.globalTimer;
-				//comp.uiBinding.setValue(formatStringFromTimeArray(formatTimeFromSecs(comp.timer.getElapsed())));
-				comp.updateValue(comp.timer.getElapsed());
-				console.log(comp.timer.getElapsed());
-			},//.bind(this.components.globalTimer),
-			()=>{
-				//console.log('stop ');
+			() => {   // onEnd - game time expired
+				self.gameUI.status.setValue('Time Up!');
+				self.onGameTimerEnd();
+				self.triggerAction(TriggerAction.STOP);
 			},
-		),
-	};
+		);
+	}
+
+	startGameTimer() {
+		this.isCountingDown = false;
+		this.gameStarted = true;
+		this.gameUI.status.setValue('Game On!');
+		// Hide countdown, show game timer
+		if (this.components.countdownTimer.uiBinding.containerElem) {
+			this.components.countdownTimer.uiBinding.containerElem.hide();
+		}
+		if (this.components.globalTimer.uiBinding.containerElem) {
+			this.components.globalTimer.uiBinding.containerElem.show();
+		}
+		this.components.globalTimer.play();
+	}
+
+	onInitPlay() {
+		// Create dynamic components
+		this.createComponents();
+
+		// Get durations from config
+		const countdownArr = this.configUI.countdown.getValue();
+		const timeLimitArr = this.configUI.timeLimit.getValue();
+
+		// Convert to seconds: [secs, mins] or [secs, mins, hrs]
+		const countdownSecs = secondsFromFormattedTime(countdownArr);
+		const timeLimitSecs = secondsFromFormattedTime(timeLimitArr);
+
+		// Initialize components
+		super.onInitPlay();
+
+		// Set durations from config
+		this.components.countdownTimer.setDuration(countdownSecs);
+		this.components.globalTimer.setDuration(timeLimitSecs);
+
+		// Reset state
+		this.isCountingDown = false;
+		this.gameStarted = false;
+
+		// Initial display values
+		const countdownFormatted = formatStringFromTimeArray(formatTimeFromSecs(countdownSecs, 2));
+		const timerFormatted = formatStringFromTimeArray(formatTimeFromSecs(timeLimitSecs, 3));
+		this.components.countdownTimer.updateValue(countdownFormatted);
+		this.components.globalTimer.updateValue(timerFormatted);
+
+		// Hide game timer initially if there's a countdown
+		if (countdownSecs > 0) {
+			if (this.components.globalTimer.uiBinding.containerElem) {
+				this.components.globalTimer.uiBinding.containerElem.hide();
+			}
+		} else {
+			// No countdown, hide countdown timer
+			if (this.components.countdownTimer.uiBinding.containerElem) {
+				this.components.countdownTimer.uiBinding.containerElem.hide();
+			}
+		}
+
+		this.gameUI.status.setValue('Ready');
+	}
+
+	onPlay() {
+		const countdownArr = this.configUI.countdown.getValue();
+		const countdownSecs = secondsFromFormattedTime(countdownArr);
+
+		if (!this.gameStarted && countdownSecs > 0) {
+			// Start countdown first
+			this.isCountingDown = true;
+			this.components.countdownTimer.play();
+		} else {
+			// No countdown or resuming - play game timer
+			if (!this.gameStarted) {
+				this.startGameTimer();
+			} else {
+				this.components.globalTimer.play();
+				this.gameUI.status.setValue('Game On!');
+			}
+		}
+	}
+
+	onPause() {
+		if (this.isCountingDown) {
+			this.components.countdownTimer.pause();
+			this.gameUI.status.setValue('Paused');
+		} else {
+			this.components.globalTimer.pause();
+			this.gameUI.status.setValue('Paused');
+		}
+	}
+
+	onStop() {
+		this.isCountingDown = false;
+		this.gameStarted = false;
+		this.components.countdownTimer.stop();
+		this.components.globalTimer.stop();
+		this.gameUI.status.setValue('Stopped');
+	}
+
+	remove() {
+		// Remove gameUI bindings
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+		// Remove components
+		super.remove();
+		this.components = {};
+	}
 }
 
 class gmTDM extends gtModule {
