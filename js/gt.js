@@ -2559,6 +2559,17 @@ class gmDisarm extends gtModule {
 		this.isArming = false;
 		this.isDisarming = false;
 		this.gameEnded = false;
+		// Intervals for continuous tick processing
+		this.tickInterval = null;
+		this.armInterval = null;
+		this.disarmInterval = null;
+		this.progressIncrement = 0; // Calculated from timeToArm
+		this.disarmProgressIncrement = 0; // Calculated from timeToDisarm
+		// Tick sound system
+		this.tickSoundInterval = null;
+		this.tickSoundDelay = 1000; // Start at 1 tick per second
+		this.detonationTotalTime = 0; // Total detonation time in seconds
+		this.audioContext = null;
 	}
 	configUI = {
 		usableByTeams: new gtUIBinding(
@@ -2823,47 +2834,97 @@ class gmDisarm extends gtModule {
 		if (this.owner.gameState !== GameState.PLAYING) return;
 		if (!this.owner.universal.gameStarted) return;
 		if (this.gameEnded) return;
-		if (this.deviceState !== 'UNARMED') return;
+		// Can only arm when UNARMED, or continue arming if already ARMING with same team
+		if (this.deviceState !== 'UNARMED' && !(this.deviceState === 'ARMING' && this.armingTeam === team)) return;
 
 		this.armingTeam = team;
 		this.isArming = true;
-		this.deviceState = 'ARMING';
-		this.updateDeviceStatus();
-
-		this.armInterval = setInterval(() => this.armTick(), 100);
+		if (this.deviceState === 'UNARMED') {
+			this.deviceState = 'ARMING';
+			this.updateDeviceStatus();
+		}
 	}
 
 	stopArm() {
-		if (!this.isArming) return;
 		this.isArming = false;
-		if (this.armInterval) {
-			clearInterval(this.armInterval);
-			this.armInterval = null;
-		}
-		if (this.deviceState === 'ARMING') {
-			this.deviceState = 'UNARMED';
-			this.armProgress = 0;
-			this.updateDeviceStatus();
-			this.updateProgressDisplay();
-		}
+		// Don't reset progress or state - let processTick handle decay
 	}
 
-	armTick() {
-		if (!this.isArming) return;
-		if (this.owner.gameState !== GameState.PLAYING) {
-			this.stopArm();
-			return;
+	// Main tick function - handles arm progress, disarm progress, and decay
+	processTick() {
+		if (this.gameEnded) return;
+		if (this.owner.gameState !== GameState.PLAYING) return;
+
+		let needsStatusUpdate = false;
+		let needsProgressUpdate = false;
+
+		// Handle arming state
+		if (this.deviceState === 'UNARMED' || this.deviceState === 'ARMING') {
+			if (this.isArming) {
+				// Actively arming - increase progress
+				this.armProgress += this.progressIncrement;
+				needsProgressUpdate = true;
+
+				if (this.armProgress >= 100) {
+					this.armProgress = 100;
+					this.completeArm();
+					return;
+				}
+				// Update device state if just started arming
+				if (this.deviceState === 'UNARMED') {
+					this.deviceState = 'ARMING';
+					needsStatusUpdate = true;
+				}
+			} else if (this.armProgress > 0) {
+				// Not actively arming but has progress - decay
+				this.armProgress -= this.progressIncrement;
+				needsProgressUpdate = true;
+
+				if (this.armProgress <= 0) {
+					this.armProgress = 0;
+					this.armingTeam = null;
+					if (this.deviceState === 'ARMING') {
+						this.deviceState = 'UNARMED';
+						needsStatusUpdate = true;
+					}
+				}
+			}
 		}
 
-		const timeToArm = parseInt(this.configUI.timeToArm.getValue()) || 5;
-		const progressIncrement = 100 / (timeToArm * 10);
+		// Handle disarming state (only when device is ARMED or DISARMING)
+		if (this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') {
+			if (this.isDisarming) {
+				// Actively disarming - increase disarm progress
+				this.disarmProgress += this.disarmProgressIncrement;
+				needsProgressUpdate = true;
 
-		this.armProgress += progressIncrement;
-		this.updateProgressDisplay();
+				if (this.disarmProgress >= 100) {
+					this.disarmProgress = 100;
+					this.completeDisarm();
+					return;
+				}
+				// Update device state if just started disarming
+				if (this.deviceState === 'ARMED') {
+					this.deviceState = 'DISARMING';
+					needsStatusUpdate = true;
+				}
+			} else if (this.disarmProgress > 0) {
+				// Not actively disarming but has progress - decay
+				this.disarmProgress -= this.disarmProgressIncrement;
+				needsProgressUpdate = true;
 
-		if (this.armProgress >= 100) {
-			this.completeArm();
+				if (this.disarmProgress <= 0) {
+					this.disarmProgress = 0;
+					if (this.deviceState === 'DISARMING') {
+						this.deviceState = 'ARMED';
+						needsStatusUpdate = true;
+					}
+				}
+			}
 		}
+
+		if (needsStatusUpdate) this.updateDeviceStatus();
+		if (needsProgressUpdate) this.updateProgressDisplay();
 	}
 
 	completeArm() {
@@ -2879,21 +2940,21 @@ class gmDisarm extends gtModule {
 		this.updateScoreDisplays();
 		this.updateButtonStates();
 
-		// Start detonation timer
+		// Start detonation timer (runs internally but hidden)
 		const tickTimeArr = this.configUI.timeToTick.getValue();
 		const tickTimeSecs = secondsFromFormattedTime(tickTimeArr);
 		this.components.detonationTimer.setDuration(tickTimeSecs);
+		this.detonationTotalTime = tickTimeSecs;
 
-		// Show detonation timer
+		// Keep timer display hidden - we use tick sound instead
 		if (this.components.detonationTimer.uiBinding.containerElem) {
-			this.components.detonationTimer.uiBinding.containerElem.show();
+			this.components.detonationTimer.uiBinding.containerElem.hide();
 		}
 
-		// Display initial time
-		const formatted = formatStringFromTimeArray(formatTimeFromSecs(tickTimeSecs, 2));
-		this.components.detonationTimer.updateValue(formatted);
-
 		this.components.detonationTimer.play();
+
+		// Start the accelerating tick sound
+		this.startTickSound();
 
 		// Optionally pause global timer
 		if (this.configUI.switchFromGameTimer.getValue()) {
@@ -2905,54 +2966,28 @@ class gmDisarm extends gtModule {
 		if (this.owner.gameState !== GameState.PLAYING) return;
 		if (!this.owner.universal.gameStarted) return;
 		if (this.gameEnded) return;
-		if (this.deviceState !== 'ARMED') return;
+		// Can only disarm when ARMED, or continue disarming if already DISARMING
+		if (this.deviceState !== 'ARMED' && this.deviceState !== 'DISARMING') return;
 
 		this.isDisarming = true;
-		this.deviceState = 'DISARMING';
-		this.updateDeviceStatus();
-
-		this.disarmInterval = setInterval(() => this.disarmTick(), 100);
+		if (this.deviceState === 'ARMED') {
+			this.deviceState = 'DISARMING';
+			this.updateDeviceStatus();
+		}
 	}
 
 	stopDisarm() {
-		if (!this.isDisarming) return;
 		this.isDisarming = false;
-		if (this.disarmInterval) {
-			clearInterval(this.disarmInterval);
-			this.disarmInterval = null;
-		}
-		if (this.deviceState === 'DISARMING') {
-			this.deviceState = 'ARMED';
-			this.disarmProgress = 0;
-			this.updateDeviceStatus();
-			this.updateProgressDisplay();
-		}
-	}
-
-	disarmTick() {
-		if (!this.isDisarming) return;
-		if (this.owner.gameState !== GameState.PLAYING) {
-			this.stopDisarm();
-			return;
-		}
-
-		const timeToDisarm = parseInt(this.configUI.timeToDisarm.getValue()) || 5;
-		const progressIncrement = 100 / (timeToDisarm * 10);
-
-		this.disarmProgress += progressIncrement;
-		this.updateProgressDisplay();
-
-		if (this.disarmProgress >= 100) {
-			this.completeDisarm();
-		}
+		// Don't reset progress or state - let processTick handle decay
 	}
 
 	completeDisarm() {
 		this.stopDisarm();
 		this.deviceState = 'DISARMED';
 
-		// Stop detonation timer
+		// Stop detonation timer and tick sound
 		this.components.detonationTimer.stop();
+		this.stopTickSound();
 
 		// Award disarm points
 		const pointsForDisarm = parseInt(this.configUI.pointsForDisarm.getValue()) || 100;
@@ -2969,6 +3004,9 @@ class gmDisarm extends gtModule {
 	detonate() {
 		this.deviceState = 'DETONATED';
 
+		// Stop tick sound
+		this.stopTickSound();
+
 		// Award detonation points
 		const pointsForDet = parseInt(this.configUI.pointsForDet.getValue()) || 75;
 		this.attackerScore += pointsForDet;
@@ -2981,15 +3019,98 @@ class gmDisarm extends gtModule {
 		this.owner.triggerAction(TriggerAction.STOP);
 	}
 
+	// Tick sound system - accelerating tick for detonation countdown
+	startTickSound() {
+		this.stopTickSound(); // Clear any existing
+		this.tickSoundDelay = 1000; // Start at 1 tick per second
+		this.nextSpeedupTime = this.detonationTotalTime / 2; // Speed up when half remaining
+
+		// Initialize audio context if needed (must be done after user interaction)
+		if (!this.audioContext) {
+			try {
+				this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+			} catch (e) {
+				console.warn('Web Audio API not supported');
+				return;
+			}
+		}
+
+		// Play first tick immediately
+		this.playTickSound();
+
+		// Schedule next tick
+		this.scheduleNextTick();
+	}
+
+	stopTickSound() {
+		if (this.tickSoundInterval) {
+			clearTimeout(this.tickSoundInterval);
+			this.tickSoundInterval = null;
+		}
+	}
+
+	scheduleNextTick() {
+		if (this.gameEnded) return;
+		if (this.deviceState !== 'ARMED' && this.deviceState !== 'DISARMING') return;
+
+		// Get remaining time and check if we should speed up
+		const remaining = this.components.detonationTimer.timer.getElapsed();
+
+		// Double the tick speed each time we pass a "half remaining" threshold
+		// Start at total time, speed up at total/2, total/4, total/8, etc.
+		if (remaining <= this.nextSpeedupTime && this.tickSoundDelay > 50) {
+			this.tickSoundDelay = Math.max(50, this.tickSoundDelay / 2);
+			this.nextSpeedupTime = this.nextSpeedupTime / 2;
+		}
+
+		this.tickSoundInterval = setTimeout(() => {
+			if (this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') {
+				this.playTickSound();
+				this.scheduleNextTick();
+			}
+		}, this.tickSoundDelay);
+	}
+
+	playTickSound() {
+		if (!this.audioContext) return;
+
+		// Resume context if suspended (browser autoplay policy)
+		if (this.audioContext.state === 'suspended') {
+			this.audioContext.resume();
+		}
+
+		const oscillator = this.audioContext.createOscillator();
+		const gainNode = this.audioContext.createGain();
+
+		oscillator.connect(gainNode);
+		gainNode.connect(this.audioContext.destination);
+
+		// Short beep sound - higher frequency as time gets shorter
+		const baseFreq = 800;
+		const freqMultiplier = Math.max(1, 2 - (this.tickSoundDelay / 1000)); // Higher pitch at faster tick
+		oscillator.frequency.value = baseFreq * freqMultiplier;
+		oscillator.type = 'square';
+
+		// Quick attack and decay
+		const now = this.audioContext.currentTime;
+		gainNode.gain.setValueAtTime(0, now);
+		gainNode.gain.linearRampToValueAtTime(0.3, now + 0.01);
+		gainNode.gain.linearRampToValueAtTime(0, now + 0.08);
+
+		oscillator.start(now);
+		oscillator.stop(now + 0.1);
+	}
+
 	updateDeviceStatus() {
 		this.gameUI.deviceStatus.setValue(this.deviceState);
 	}
 
 	updateProgressDisplay() {
-		if (this.isArming) {
-			this.gameUI.actionProgress.setValue('Arming: ' + Math.round(this.armProgress) + '%');
-		} else if (this.isDisarming) {
+		// Prioritize disarm progress, hide "Arming: 100%" when fully armed
+		if (this.disarmProgress > 0) {
 			this.gameUI.actionProgress.setValue('Disarming: ' + Math.round(this.disarmProgress) + '%');
+		} else if (this.armProgress > 0 && this.armProgress < 100) {
+			this.gameUI.actionProgress.setValue('Arming: ' + Math.round(this.armProgress) + '%');
 		} else {
 			this.gameUI.actionProgress.setValue('');
 		}
@@ -3078,6 +3199,20 @@ class gmDisarm extends gtModule {
 	}
 
 	onInitPlay() {
+		// Clear any existing intervals FIRST to prevent interference
+		if (this.armInterval) {
+			clearInterval(this.armInterval);
+			this.armInterval = null;
+		}
+		if (this.disarmInterval) {
+			clearInterval(this.disarmInterval);
+			this.disarmInterval = null;
+		}
+		if (this.tickSoundInterval) {
+			clearInterval(this.tickSoundInterval);
+			this.tickSoundInterval = null;
+		}
+
 		// Clean up any existing UI elements (e.g., from results screen)
 		for (const key in this.gameUI) {
 			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
@@ -3096,13 +3231,28 @@ class gmDisarm extends gtModule {
 
 		this.createComponents();
 
-		// Reset state
+		// Reset ALL state variables
 		this.deviceState = 'UNARMED';
 		this.armProgress = 0;
 		this.disarmProgress = 0;
 		this.attackerScore = 0;
 		this.defenderScore = 0;
 		this.gameEnded = false;
+		this.isArming = false;
+		this.isDisarming = false;
+		this.armingTeam = null;
+
+		// Calculate progress increments (same rate for progress and decay)
+		// Tick runs at 100ms, so 10 ticks per second
+		const timeToArm = parseInt(this.configUI.timeToArm.getValue()) || 5;
+		const timeToDisarm = parseInt(this.configUI.timeToDisarm.getValue()) || 5;
+		this.progressIncrement = 100 / (timeToArm * 10);
+		this.disarmProgressIncrement = 100 / (timeToDisarm * 10);
+
+		// Store detonation total time for tick sound calculations
+		const tickTimeArr = this.configUI.timeToTick.getValue();
+		this.detonationTotalTime = secondsFromFormattedTime(tickTimeArr);
+		this.tickSoundDelay = 1000; // Reset to 1 tick per second
 
 		// Initialize components (creates uiBinding and timer)
 		super.onInitPlay();
@@ -3111,7 +3261,7 @@ class gmDisarm extends gtModule {
 		this.updateProgressDisplay();
 		this.updateScoreDisplays();
 
-		// Hide detonation timer initially
+		// Hide detonation timer display (we use tick sound instead)
 		if (this.components.detonationTimer && this.components.detonationTimer.uiBinding) {
 			if (this.components.detonationTimer.uiBinding.containerElem) {
 				this.components.detonationTimer.uiBinding.containerElem.hide();
@@ -3127,9 +3277,14 @@ class gmDisarm extends gtModule {
 		if (this.owner.universal.gameStarted && !this.gameEnded) {
 			this.setButtonsEnabled(true);
 			this.updateButtonStates();
-			// Resume detonation timer if armed
+			// Resume the tick interval
+			if (!this.tickInterval) {
+				this.tickInterval = setInterval(() => this.processTick(), 100);
+			}
+			// Resume detonation timer and tick sound if armed
 			if (this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') {
 				this.components.detonationTimer.play();
+				this.startTickSound();
 			}
 		}
 	}
@@ -3139,6 +3294,10 @@ class gmDisarm extends gtModule {
 		if (!this.gameEnded) {
 			this.setButtonsEnabled(true);
 			this.updateButtonStates();
+			// Start the tick interval
+			if (!this.tickInterval) {
+				this.tickInterval = setInterval(() => this.processTick(), 100);
+			}
 		}
 	}
 
@@ -3146,6 +3305,13 @@ class gmDisarm extends gtModule {
 		this.stopArm();
 		this.stopDisarm();
 		this.setButtonsEnabled(false);
+		// Pause the tick interval
+		if (this.tickInterval) {
+			clearInterval(this.tickInterval);
+			this.tickInterval = null;
+		}
+		// Pause tick sound
+		this.stopTickSound();
 		if (this.components.detonationTimer) {
 			this.components.detonationTimer.pause();
 		}
@@ -3154,6 +3320,13 @@ class gmDisarm extends gtModule {
 	onStop() {
 		this.stopArm();
 		this.stopDisarm();
+		// Clear the tick interval
+		if (this.tickInterval) {
+			clearInterval(this.tickInterval);
+			this.tickInterval = null;
+		}
+		// Stop tick sound
+		this.stopTickSound();
 		if (this.components.detonationTimer) {
 			this.components.detonationTimer.stop();
 		}
@@ -3294,6 +3467,13 @@ class gmDisarm extends gtModule {
 	remove() {
 		this.stopArm();
 		this.stopDisarm();
+		// Clear tick interval
+		if (this.tickInterval) {
+			clearInterval(this.tickInterval);
+			this.tickInterval = null;
+		}
+		// Stop tick sound
+		this.stopTickSound();
 		for (const key in this.gameUI) {
 			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
 				this.gameUI[key].remove();
