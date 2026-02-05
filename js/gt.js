@@ -3490,6 +3490,7 @@ class gm3T extends gtModule {
 		this.revealingPlayer = null;
 		this.eliminatedPlayers = []; // Track eliminated players
 		this.gameStarted = false; // Differentiate between role reveal phase and gameplay phase
+		this.rolesAssignedForSession = false; // Track if roles assigned for current session
 	}
 	configUI = {
 		totalPlayers: new gtUIBinding(
@@ -3545,6 +3546,12 @@ class gm3T extends gtModule {
 	}
 
 	assignRoles() {
+		// Only assign roles once per game session to ensure consistency
+		if (this.rolesAssignedForSession) {
+			console.warn('⚠️ assignRoles() called but roles already assigned for this session - skipping to maintain consistency');
+			return;
+		}
+
 		const totalPlayers = parseInt(this.configUI.totalPlayers.getValue()) || 10;
 		const sheriffCount = parseInt(this.configUI.sheriffCount.getValue()) || 1;
 		const traitorCount = parseInt(this.configUI.traitorCount.getValue()) || 2;
@@ -3558,6 +3565,8 @@ class gm3T extends gtModule {
 
 		// Shuffle roles
 		this.shuffleArray(this.playerRoles);
+		this.rolesAssignedForSession = true; // Mark roles as assigned
+		console.log('✓ Roles assigned and shuffled for', totalPlayers, 'players:', this.playerRoles);
 	}
 
 	createComponents() {
@@ -3716,16 +3725,24 @@ class gm3T extends gtModule {
 	checkWinCondition() {
 		if (!this.gameStarted) return;
 
-		// Count remaining traitors
+		// Count remaining players by role
 		let remainingTraitors = 0;
+		let remainingNonTraitors = 0;
 		for (let i = 0; i < this.playerRoles.length; i++) {
-			if (this.playerRoles[i] === 'TRAITOR' && !this.eliminatedPlayers.includes(i)) {
-				remainingTraitors++;
+			if (!this.eliminatedPlayers.includes(i)) {
+				if (this.playerRoles[i] === 'TRAITOR') {
+					remainingTraitors++;
+				} else {
+					remainingNonTraitors++;
+				}
 			}
 		}
 
-		// If all traitors eliminated, innocents win - end game
-		if (remainingTraitors === 0) {
+		// Win conditions:
+		// - Innocents win if all traitors eliminated
+		// - Traitors win if all non-traitors eliminated
+		if (remainingTraitors === 0 || remainingNonTraitors === 0) {
+			console.log('Game ending early - Traitors:', remainingTraitors, 'Non-traitors:', remainingNonTraitors);
 			this.owner.triggerAction(TriggerAction.STOP);
 		}
 	}
@@ -3739,20 +3756,22 @@ class gm3T extends gtModule {
 		}
 		this.gameUI = {};
 
-		// Reset state
-		this.playerRoles = [];
+		// Reset state - but preserve playerRoles if already assigned for this session
+		if (!this.rolesAssignedForSession) {
+			this.playerRoles = [];
+		}
 		this.revealingPlayer = null;
 		this.eliminatedPlayers = [];
 		this.gameStarted = false;
 
-		// Assign roles and create UI
+		// Assign roles (will only run if not already assigned for this session)
 		this.assignRoles();
 		this.createComponents();
 
 		// Initialize components (creates DOM elements)
 		super.onInitPlay();
 
-		// Role reveal starts with &nbsp; value, no hide class needed
+		// Role reveal starts with Unicode non-breaking space, no hide class needed
 	}
 
 	onPlay() {
@@ -3787,21 +3806,42 @@ class gm3T extends gtModule {
 	}
 
 	showResultsScreen() {
-		// Count remaining traitors
+		// Count remaining players by role
 		let remainingTraitors = 0;
 		let totalTraitors = 0;
+		let remainingNonTraitors = 0;
+		let totalNonTraitors = 0;
+
 		for (let i = 0; i < this.playerRoles.length; i++) {
 			if (this.playerRoles[i] === 'TRAITOR') {
 				totalTraitors++;
 				if (!this.eliminatedPlayers.includes(i)) {
 					remainingTraitors++;
 				}
+			} else {
+				totalNonTraitors++;
+				if (!this.eliminatedPlayers.includes(i)) {
+					remainingNonTraitors++;
+				}
 			}
 		}
 
-		// Determine winner
-		const innocentsWin = remainingTraitors === 0;
-		const winnerText = innocentsWin ? 'Innocents Win!' : 'Traitors Win!';
+		// Determine winner based on game state:
+		// - Innocents win if all traitors eliminated
+		// - Traitors win if all non-traitors eliminated OR time ran out with traitors still alive
+		let winnerText;
+		let winReason;
+		if (remainingTraitors === 0) {
+			winnerText = 'Innocents Win!';
+			winReason = 'All traitors eliminated';
+		} else if (remainingNonTraitors === 0) {
+			winnerText = 'Traitors Win!';
+			winReason = 'All innocents eliminated';
+		} else {
+			// Both sides have survivors - traitors win by time
+			winnerText = 'Traitors Win!';
+			winReason = 'Survived until time ran out';
+		}
 
 		// Clear existing UI
 		for (const key in this.gameUI) {
@@ -3836,6 +3876,21 @@ class gm3T extends gtModule {
 				displayName: 'Winner',
 				value: winnerText,
 				tag: 'h2',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.winReason = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'win_reason_container',
+				selfID: 'win_reason',
+				displayName: 'Win Reason',
+				value: winReason,
+				tag: 'h3',
 			},
 			UIBindingTypeTemplate.SIMPLE,
 			ValidationFunction.NONE,
@@ -3898,6 +3953,8 @@ class gm3T extends gtModule {
 
 	remove() {
 		this.hideRole();
+		// Reset roles flag so new game gets new roles
+		this.rolesAssignedForSession = false;
 		for (const key in this.gameUI) {
 			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
 				this.gameUI[key].remove();
