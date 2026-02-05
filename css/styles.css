@@ -94,6 +94,16 @@ button:active {
 	transform: scale(90%);
 }
 
+button:disabled, button.disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+	transform: none;
+}
+
+button:disabled:hover, button.disabled:hover {
+	transform: none;
+}
+
 .hide {
 	display: none;
 }

@@ -1413,7 +1413,7 @@ class gmTDM extends gtModule {
 	constructor(owner) {
 		super(owner);
 		this.teamScores = {};
-		this.respawnRequestCount = 0;
+		this.teamRespawnRequests = {};  // Per-team respawn request counts
 		this.gameEnded = false;
 	}
 	configUI = {
@@ -1451,15 +1451,15 @@ class gmTDM extends gtModule {
 		const self = this;
 		const activeTeams = this.owner.getActiveTeams();
 
-		// Rolling Respawn Timer label
-		this.gameUI.respawnTimerLabel = new gtUIBinding(
+		// Rolling Respawn Timer display (shows countdown)
+		this.gameUI.respawnTimerDisplay = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
 			{
-				containerID: 'respawn_timer_label_container',
-				selfID: 'respawn_timer_label',
+				containerID: 'respawn_timer_display_container',
+				selfID: 'respawn_timer_display',
 				displayName: 'Rolling Respawn Timer',
-				value: 'Rolling Respawn Timer:',
+				value: 'Rolling Respawn Timer: --:--',
 				tag: 'h4',
 			},
 			UIBindingTypeTemplate.SIMPLE,
@@ -1467,21 +1467,22 @@ class gmTDM extends gtModule {
 			'game_ui',
 		);
 
-		// Rolling respawn timer component
+		// Rolling respawn timer component (hidden, just for timing)
 		this.components.respawnTimer = new gtComponent(
 			this,
 			0,
 			'game_ui',
-			'respawn_timer_container',
-			'respawn_timer',
+			'respawn_timer_hidden_container',
+			'respawn_timer_hidden',
 			UIBindingTypeTemplate.SIMPLE,
 			'',
 			() => {},
 			() => {
+				// Update the visible timer display
 				const comp = self.components.respawnTimer;
 				const remaining = comp.timer.getElapsed();
 				const formatted = formatStringFromTimeArray(formatTimeFromSecs(remaining, 2));
-				comp.updateValue(formatted);
+				self.gameUI.respawnTimerDisplay.setValue('Rolling Respawn Timer: ' + formatted);
 			},
 			() => {
 				// Timer ended - show respawn notification
@@ -1492,7 +1493,7 @@ class gmTDM extends gtModule {
 			},
 		);
 
-		// Respawn notification display (separate from main status)
+		// Respawn notification display (shows per-team notifications)
 		this.gameUI.respawnNotification = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
@@ -1502,22 +1503,6 @@ class gmTDM extends gtModule {
 				displayName: 'Respawn Notification',
 				value: '',
 				tag: 'div',
-			},
-			UIBindingTypeTemplate.SIMPLE,
-			ValidationFunction.NONE,
-			'game_ui',
-		);
-
-		// Pending respawn count display
-		this.gameUI.pendingRespawns = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: 'pending_respawns_container',
-				selfID: 'pending_respawns',
-				displayName: 'Pending Respawns',
-				value: 'Pending Respawns: 0',
-				tag: 'span',
 			},
 			UIBindingTypeTemplate.SIMPLE,
 			ValidationFunction.NONE,
@@ -1560,6 +1545,22 @@ class gmTDM extends gtModule {
 				'team_section_' + teamLower,
 			);
 
+			// Pending respawns display per team
+			this.gameUI['pending_' + teamLower] = new gtUIBinding(
+				this,
+				UIValueSource.INNERTEXT,
+				{
+					containerID: 'pending_container_' + teamLower,
+					selfID: 'pending_' + teamLower,
+					displayName: 'Pending ' + team,
+					value: 'Pending: 0',
+					tag: 'span',
+				},
+				UIBindingTypeTemplate.SIMPLE,
+				ValidationFunction.NONE,
+				'team_section_' + teamLower,
+			);
+
 			// Request Respawn button
 			this.gameUI['respawn_btn_' + teamLower] = new gtUIBinding(
 				this,
@@ -1589,9 +1590,9 @@ class gmTDM extends gtModule {
 		this.teamScores[team] -= pointsPerDeath;
 		this.gameUI['score_' + teamLower].setValue('Score: ' + this.teamScores[team]);
 
-		// Increment global respawn request count
-		this.respawnRequestCount++;
-		this.gameUI.pendingRespawns.setValue('Pending Respawns: ' + this.respawnRequestCount);
+		// Increment per-team respawn request count
+		this.teamRespawnRequests[team]++;
+		this.gameUI['pending_' + teamLower].setValue('Pending: ' + this.teamRespawnRequests[team]);
 
 		// Clear any previous notification
 		this.gameUI.respawnNotification.setValue('');
@@ -1600,26 +1601,41 @@ class gmTDM extends gtModule {
 	processRespawnWave() {
 		if (this.gameEnded) return;
 
-		const count = this.respawnRequestCount;
-		if (count > 0) {
-			// Show notification with proper singular/plural
-			const playerWord = count === 1 ? 'Player Respawns' : 'Players Respawn';
-			this.gameUI.respawnNotification.setValue(count + ' ' + playerWord);
+		const activeTeams = this.owner.getActiveTeams();
+		const notifications = [];
+
+		// Build per-team notifications
+		for (const team of activeTeams) {
+			const teamLower = team.toLowerCase();
+			const count = this.teamRespawnRequests[team] || 0;
+
+			if (count > 0) {
+				const playerWord = count === 1 ? 'player' : 'players';
+				notifications.push('Respawn ' + count + ' ' + playerWord + ' from team ' + team);
+			}
+
+			// Reset per-team count
+			this.teamRespawnRequests[team] = 0;
+			if (this.gameUI['pending_' + teamLower]) {
+				this.gameUI['pending_' + teamLower].setValue('Pending: 0');
+			}
+		}
+
+		// Show notifications (one per line using <br> for HTML)
+		if (notifications.length > 0) {
+			const notificationElem = this.gameUI.respawnNotification.thisElem;
+			if (notificationElem) {
+				notificationElem.innerHTML = notifications.join('<br>');
+			}
 
 			// Clear notification after 3 seconds
 			const self = this;
 			setTimeout(() => {
 				// Check if game hasn't ended and element still exists
-				if (!self.gameEnded && self.gameUI.respawnNotification && typeof self.gameUI.respawnNotification.setValue === 'function') {
-					self.gameUI.respawnNotification.setValue('');
+				if (!self.gameEnded && self.gameUI.respawnNotification && self.gameUI.respawnNotification.thisElem) {
+					self.gameUI.respawnNotification.thisElem.innerHTML = '';
 				}
 			}, 3000);
-		}
-
-		// Reset count
-		this.respawnRequestCount = 0;
-		if (this.gameUI.pendingRespawns) {
-			this.gameUI.pendingRespawns.setValue('Pending Respawns: 0');
 		}
 	}
 
@@ -1741,16 +1757,32 @@ class gmTDM extends gtModule {
 		}
 	}
 
+	setButtonsEnabled(enabled) {
+		const activeTeams = this.owner.getActiveTeams();
+		for (const team of activeTeams) {
+			const teamLower = team.toLowerCase();
+			const btn = this.gameUI['respawn_btn_' + teamLower];
+			if (btn && btn.thisElem) {
+				btn.thisElem.disabled = !enabled;
+				if (enabled) {
+					btn.thisElem.classList.remove('disabled');
+				} else {
+					btn.thisElem.classList.add('disabled');
+				}
+			}
+		}
+	}
+
 	onInitPlay() {
 		this.createComponents();
 
 		const activeTeams = this.owner.getActiveTeams();
 
-		// Initialize scores (start at 0)
+		// Initialize scores and respawn request counts (start at 0)
 		for (const team of activeTeams) {
 			this.teamScores[team] = 0;
+			this.teamRespawnRequests[team] = 0;
 		}
-		this.respawnRequestCount = 0;
 		this.gameEnded = false;
 
 		// Initialize components (creates uiBinding and timer)
@@ -1761,15 +1793,25 @@ class gmTDM extends gtModule {
 		const intervalSecs = secondsFromFormattedTime(intervalArr);
 		this.components.respawnTimer.setDuration(intervalSecs);
 
-		// Initial display
+		// Initial display - show the configured interval
 		const formatted = formatStringFromTimeArray(formatTimeFromSecs(intervalSecs, 2));
-		this.components.respawnTimer.updateValue(formatted);
+		this.gameUI.respawnTimerDisplay.setValue('Rolling Respawn Timer: ' + formatted);
+
+		// Hide the component's internal uiBinding (we use our own display)
+		if (this.components.respawnTimer.uiBinding && this.components.respawnTimer.uiBinding.containerElem) {
+			this.components.respawnTimer.uiBinding.containerElem.classList.add('hide');
+		}
+
+		// Disable buttons until game starts
+		this.setButtonsEnabled(false);
 	}
 
 	onPlay() {
 		// Start respawn timer if game has started
-		if (this.owner.universal.gameStarted) {
+		if (this.owner.universal.gameStarted && !this.gameEnded) {
 			super.onPlay();
+			// Enable buttons when game starts
+			this.setButtonsEnabled(true);
 		}
 	}
 
@@ -1800,11 +1842,13 @@ class gmKOTH extends gtModule {
 	constructor(owner) {
 		super(owner);
 		this.teamScores = {};
+		this.teamCaptureProgress = {};  // Per-team capture progress
+		this.activeCapturers = {};      // Which teams are currently holding their button
 		this.owningTeam = null;
-		this.capturingTeam = null;
-		this.captureProgress = 0;
 		this.teamsCaptured = {};
-		this.isCapturing = false;
+		this.gameEnded = false;
+		this.decayInterval = null;
+		this.progressIncrement = 0;     // Calculated from timeToCap
 	}
 	configUI = {
 		startingTeam: new gtUIBinding(
@@ -1860,19 +1904,6 @@ class gmKOTH extends gtModule {
 			ValidationFunction.BOOL,
 			'gamemode_typespecific',
 		),
-		neutralizeBeforeCap: new gtUIBinding(
-			this,
-			UIValueSource.VALUE,
-			{
-				containerID: 'c_neutralize_before_cap',
-				selfID: 'neutralize_before_cap',
-				displayName: 'Neutralize Before Capture',
-				value: true,
-			},
-			UIBindingTypeTemplate.BOOL,
-			ValidationFunction.BOOL,
-			'gamemode_typespecific',
-		),
 		pointsForCap: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
@@ -1923,26 +1954,10 @@ class gmKOTH extends gtModule {
 			'game_ui',
 		);
 
-		// Capture progress display
-		this.gameUI.captureProgress = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: 'capture_progress_container',
-				selfID: 'capture_progress',
-				displayName: 'Capture Progress',
-				value: '0%',
-				tag: 'div',
-			},
-			UIBindingTypeTemplate.SIMPLE,
-			ValidationFunction.NONE,
-			'game_ui',
-		);
-
 		// Ownership timer (awards points per second)
 		this.components.ownershipTimer = new gtComponent(
 			this,
-			999999, // Very long duration, runs continuously
+			999999,
 			'game_ui',
 			'ownership_timer_container',
 			'ownership_timer',
@@ -1950,8 +1965,7 @@ class gmKOTH extends gtModule {
 			'',
 			() => {},
 			() => {
-				// Award points to owning team each second
-				if (self.owningTeam && self.owner.gameState === GameState.PLAYING) {
+				if (self.owningTeam && self.owner.gameState === GameState.PLAYING && !self.gameEnded) {
 					const pointsPerSec = parseInt(self.configUI.pointsOnOwnershipPerSecond.getValue()) || 1;
 					self.teamScores[self.owningTeam] += pointsPerSec;
 					self.updateScoreDisplays();
@@ -1961,7 +1975,7 @@ class gmKOTH extends gtModule {
 			() => {},
 		);
 
-		// Capture buttons for each usable team
+		// Capture buttons and progress for each usable team
 		for (const team of usableTeams) {
 			const teamLower = team.toLowerCase();
 
@@ -1981,6 +1995,22 @@ class gmKOTH extends gtModule {
 				'game_ui',
 			);
 
+			// Per-team capture progress display
+			this.gameUI['progress_' + teamLower] = new gtUIBinding(
+				this,
+				UIValueSource.INNERTEXT,
+				{
+					containerID: 'progress_container_' + teamLower,
+					selfID: 'progress_' + teamLower,
+					displayName: team + ' Progress',
+					value: 'Capture: 0%',
+					tag: 'span',
+				},
+				UIBindingTypeTemplate.SIMPLE,
+				ValidationFunction.NONE,
+				'koth_section_' + teamLower,
+			);
+
 			// Capture button (hold to capture)
 			this.gameUI['cap_btn_' + teamLower] = new gtUIBinding(
 				this,
@@ -1996,23 +2026,24 @@ class gmKOTH extends gtModule {
 				'koth_section_' + teamLower,
 				() => {},
 				() => {},
-				true, // buttonClickHold
+				true,
 			);
 
 			// Set up hold-to-capture behavior
 			const btn = this.gameUI['cap_btn_' + teamLower].thisElem;
 			if (btn) {
 				btn.addEventListener('mousedown', () => self.startCapture(team));
-				btn.addEventListener('mouseup', () => self.stopCapture());
-				btn.addEventListener('mouseleave', () => self.stopCapture());
+				btn.addEventListener('mouseup', () => self.stopCapture(team));
+				btn.addEventListener('mouseleave', () => self.stopCapture(team));
 				btn.addEventListener('touchstart', (e) => { e.preventDefault(); self.startCapture(team); });
-				btn.addEventListener('touchend', () => self.stopCapture());
-				btn.addEventListener('touchcancel', () => self.stopCapture());
+				btn.addEventListener('touchend', () => self.stopCapture(team));
+				btn.addEventListener('touchcancel', () => self.stopCapture(team));
 			}
 		}
 	}
 
 	startCapture(team) {
+		if (this.gameEnded) return;
 		if (this.owner.gameState !== GameState.PLAYING) return;
 		if (!this.owner.universal.gameStarted) return;
 
@@ -2023,70 +2054,72 @@ class gmKOTH extends gtModule {
 		// Can't capture own point
 		if (this.owningTeam === team) return;
 
-		this.capturingTeam = team;
-		this.isCapturing = true;
-
-		// Start capture tick
-		this.captureInterval = setInterval(() => this.captureTick(), 100);
+		this.activeCapturers[team] = true;
 	}
 
-	stopCapture() {
-		this.isCapturing = false;
-		this.capturingTeam = null;
-		if (this.captureInterval) {
-			clearInterval(this.captureInterval);
-			this.captureInterval = null;
-		}
+	stopCapture(team) {
+		this.activeCapturers[team] = false;
 	}
 
-	captureTick() {
-		if (!this.isCapturing || !this.capturingTeam) return;
-		if (this.owner.gameState !== GameState.PLAYING) {
-			this.stopCapture();
-			return;
-		}
+	// Main tick function - handles both capture progress and decay
+	processTick() {
+		if (this.gameEnded) return;
+		if (this.owner.gameState !== GameState.PLAYING) return;
 
-		const timeToCap = parseInt(this.configUI.timeToCap.getValue()) || 3;
-		const neutralizeFirst = this.configUI.neutralizeBeforeCap.getValue();
-		const progressIncrement = 100 / (timeToCap * 10); // 10 ticks per second
+		const usableTeams = this.configUI.usableByTeams.getValue();
 
-		// If owned by another team and neutralize first is enabled
-		if (this.owningTeam && this.owningTeam !== this.capturingTeam && neutralizeFirst) {
-			// Neutralizing - decrease progress
-			this.captureProgress -= progressIncrement;
-			if (this.captureProgress <= 0) {
-				this.captureProgress = 0;
-				this.owningTeam = null;
-				this.updatePointStatus();
-			}
-		} else {
-			// Capturing - increase progress
-			this.captureProgress += progressIncrement;
-			if (this.captureProgress >= 100) {
-				this.captureProgress = 100;
-				this.completeCapture(this.capturingTeam);
+		for (const team of usableTeams) {
+			// Skip owning team
+			if (this.owningTeam === team) continue;
+
+			if (this.activeCapturers[team]) {
+				// Team is holding button - increase their progress
+				this.teamCaptureProgress[team] += this.progressIncrement;
+				if (this.teamCaptureProgress[team] >= 100) {
+					this.teamCaptureProgress[team] = 100;
+					this.completeCapture(team);
+					return; // Exit after capture
+				}
+			} else {
+				// Team is not holding button - decay their progress
+				if (this.teamCaptureProgress[team] > 0) {
+					this.teamCaptureProgress[team] -= this.progressIncrement;
+					if (this.teamCaptureProgress[team] < 0) {
+						this.teamCaptureProgress[team] = 0;
+					}
+				}
 			}
 		}
 
-		this.updateCaptureDisplay();
+		this.updateAllProgressDisplays();
 	}
 
 	completeCapture(team) {
-		this.stopCapture();
+		const usableTeams = this.configUI.usableByTeams.getValue();
+
+		// Set new owner
 		this.owningTeam = team;
 		this.teamsCaptured[team] = true;
-		this.captureProgress = 100;
+
+		// Reset all capture progress
+		for (const t of usableTeams) {
+			this.teamCaptureProgress[t] = 0;
+			this.activeCapturers[t] = false;
+		}
 
 		// Award capture points
 		const pointsForCap = parseInt(this.configUI.pointsForCap.getValue()) || 5;
 		this.teamScores[team] += pointsForCap;
 
 		this.updatePointStatus();
+		this.updateAllProgressDisplays();
 		this.updateScoreDisplays();
+		this.updateButtonStates();
 		this.checkWinCondition();
 	}
 
 	updatePointStatus() {
+		if (!this.gameUI.pointStatus) return;
 		if (this.owningTeam) {
 			this.gameUI.pointStatus.setValue('Owned by ' + this.owningTeam);
 		} else {
@@ -2094,8 +2127,15 @@ class gmKOTH extends gtModule {
 		}
 	}
 
-	updateCaptureDisplay() {
-		this.gameUI.captureProgress.setValue(Math.round(this.captureProgress) + '%');
+	updateAllProgressDisplays() {
+		const usableTeams = this.configUI.usableByTeams.getValue();
+		for (const team of usableTeams) {
+			const teamLower = team.toLowerCase();
+			const progress = Math.round(this.teamCaptureProgress[team] || 0);
+			if (this.gameUI['progress_' + teamLower]) {
+				this.gameUI['progress_' + teamLower].setValue('Capture: ' + progress + '%');
+			}
+		}
 	}
 
 	updateScoreDisplays() {
@@ -2109,16 +2149,168 @@ class gmKOTH extends gtModule {
 		}
 	}
 
+	updateButtonStates() {
+		const usableTeams = this.configUI.usableByTeams.getValue();
+		for (const team of usableTeams) {
+			const teamLower = team.toLowerCase();
+			const btn = this.gameUI['cap_btn_' + teamLower];
+			if (btn && btn.thisElem) {
+				if (this.owningTeam === team) {
+					// Grey out owner's button
+					btn.thisElem.disabled = true;
+					btn.thisElem.classList.add('disabled');
+					btn.setValue('Point Owned');
+				} else {
+					btn.thisElem.disabled = false;
+					btn.thisElem.classList.remove('disabled');
+					btn.setValue('Hold to Capture');
+				}
+			}
+		}
+	}
+
+	setButtonsEnabled(enabled) {
+		const usableTeams = this.configUI.usableByTeams.getValue();
+		for (const team of usableTeams) {
+			const teamLower = team.toLowerCase();
+			const btn = this.gameUI['cap_btn_' + teamLower];
+			if (btn && btn.thisElem) {
+				if (!enabled) {
+					btn.thisElem.disabled = true;
+					btn.thisElem.classList.add('disabled');
+				} else if (this.owningTeam !== team) {
+					btn.thisElem.disabled = false;
+					btn.thisElem.classList.remove('disabled');
+				}
+			}
+		}
+	}
+
 	checkWinCondition() {
+		if (this.gameEnded) return;
 		const scoreLimit = this.owner.universal.configUI.scoreLimit.getValue();
 		const usableTeams = this.configUI.usableByTeams.getValue();
 
 		for (const team of usableTeams) {
 			if (this.teamScores[team] >= scoreLimit) {
-				this.owner.universal.gameUI.status.setValue(team + ' Wins!');
 				this.owner.triggerAction(TriggerAction.STOP);
 				return;
 			}
+		}
+	}
+
+	showResultsScreen() {
+		this.gameEnded = true;
+		const usableTeams = this.configUI.usableByTeams.getValue();
+
+		// Stop decay interval
+		if (this.decayInterval) {
+			clearInterval(this.decayInterval);
+			this.decayInterval = null;
+		}
+
+		// Find winner(s) - highest score wins
+		let highestScore = -Infinity;
+		let winners = [];
+
+		for (const team of usableTeams) {
+			const score = this.teamScores[team] || 0;
+			if (score > highestScore) {
+				highestScore = score;
+				winners = [team];
+			} else if (score === highestScore) {
+				winners.push(team);
+			}
+		}
+
+		// Clear game UI elements
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Remove component UI elements
+		for (const key in this.components) {
+			if (this.components[key] && this.components[key].uiBinding && typeof this.components[key].uiBinding.remove === 'function') {
+				this.components[key].uiBinding.remove();
+			}
+		}
+
+		// Create results screen
+		this.gameUI.resultsHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'results_header_container',
+				selfID: 'results_header',
+				displayName: 'Results',
+				value: 'GAME OVER',
+				tag: 'h1',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		let winnerText;
+		if (winners.length === 1) {
+			winnerText = winners[0] + ' Wins!';
+		} else {
+			winnerText = 'Tie: ' + winners.join(' & ');
+		}
+
+		this.gameUI.winnerDisplay = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'winner_display_container',
+				selfID: 'winner_display',
+				displayName: 'Winner',
+				value: winnerText,
+				tag: 'h2',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.scoresHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'scores_header_container',
+				selfID: 'scores_header',
+				displayName: 'Final Scores',
+				value: 'Final Scores:',
+				tag: 'h3',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		for (const team of usableTeams) {
+			const teamLower = team.toLowerCase();
+			const score = this.teamScores[team] || 0;
+			const isWinner = winners.includes(team);
+			const displayText = team + ': ' + score + ' pts' + (isWinner ? ' (Winner)' : '');
+
+			this.gameUI['final_score_' + teamLower] = new gtUIBinding(
+				this,
+				UIValueSource.INNERTEXT,
+				{
+					containerID: 'final_score_container_' + teamLower,
+					selfID: 'final_score_' + teamLower,
+					displayName: team + ' Final Score',
+					value: displayText,
+					tag: 'p',
+				},
+				UIBindingTypeTemplate.SIMPLE,
+				ValidationFunction.NONE,
+				'game_ui',
+			);
 		}
 	}
 
@@ -2127,28 +2319,35 @@ class gmKOTH extends gtModule {
 
 		const usableTeams = this.configUI.usableByTeams.getValue();
 		const startingTeam = this.configUI.startingTeam.getValue();
+		const timeToCap = parseInt(this.configUI.timeToCap.getValue()) || 3;
 
-		// Initialize scores
+		// Calculate progress increment (10 ticks per second)
+		this.progressIncrement = 100 / (timeToCap * 10);
+
+		// Initialize scores and progress
 		for (const team of usableTeams) {
 			this.teamScores[team] = 0;
+			this.teamCaptureProgress[team] = 0;
+			this.activeCapturers[team] = false;
 			this.teamsCaptured[team] = false;
 		}
 
 		// Set starting team if specified
 		if (startingTeam !== 'None' && usableTeams.includes(startingTeam)) {
 			this.owningTeam = startingTeam;
-			this.captureProgress = 100;
 		} else {
 			this.owningTeam = null;
-			this.captureProgress = 0;
 		}
+
+		this.gameEnded = false;
 
 		// Initialize components (creates uiBinding and timer)
 		super.onInitPlay();
 
 		this.updatePointStatus();
-		this.updateCaptureDisplay();
+		this.updateAllProgressDisplays();
 		this.updateScoreDisplays();
+		this.updateButtonStates();
 
 		// Hide ownership timer display (it runs silently)
 		if (this.components.ownershipTimer && this.components.ownershipTimer.uiBinding) {
@@ -2156,26 +2355,59 @@ class gmKOTH extends gtModule {
 				this.components.ownershipTimer.uiBinding.containerElem.hide();
 			}
 		}
+
+		// Disable buttons until game starts
+		this.setButtonsEnabled(false);
 	}
 
 	onPlay() {
-		if (this.owner.universal.gameStarted) {
+		if (this.owner.universal.gameStarted && !this.gameEnded) {
 			super.onPlay();
+			// Enable buttons when game starts
+			this.setButtonsEnabled(true);
+			this.updateButtonStates();
+			// Start the decay/capture tick interval
+			if (!this.decayInterval) {
+				this.decayInterval = setInterval(() => this.processTick(), 100);
+			}
 		}
 	}
 
 	onPause() {
-		this.stopCapture();
+		// Stop all captures
+		const usableTeams = this.configUI.usableByTeams.getValue();
+		for (const team of usableTeams) {
+			this.activeCapturers[team] = false;
+		}
 		super.onPause();
 	}
 
 	onStop() {
-		this.stopCapture();
+		// Stop all captures
+		const usableTeams = this.configUI.usableByTeams.getValue();
+		for (const team of usableTeams) {
+			this.activeCapturers[team] = false;
+		}
+		if (this.decayInterval) {
+			clearInterval(this.decayInterval);
+			this.decayInterval = null;
+		}
 		super.onStop();
+		// Show results screen when game ends
+		if (!this.gameEnded) {
+			this.showResultsScreen();
+		}
 	}
 
 	remove() {
-		this.stopCapture();
+		const usableTeams = this.configUI.usableByTeams.getValue();
+		for (const team of usableTeams) {
+			this.activeCapturers[team] = false;
+		}
+		if (this.decayInterval) {
+			clearInterval(this.decayInterval);
+			this.decayInterval = null;
+		}
 		for (const key in this.gameUI) {
 			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
 				this.gameUI[key].remove();

@@ -487,3 +487,16 @@ npx eslint js/
 - Auto-save uses 1-second debounce timeout
 - Presets stored in `localStorage['gtPresets']` as JSON
 - All game modes inherit lifecycle hooks from `gtModule`: `onInitPlay`, `onPlay`, `onPause`, `onStop`
+
+---
+
+## Future Enhancements
+
+### TDM Lives Limit System
+**Status:** Not implemented (players can always respawn)
+**Future Config:**
+- `livesPerPlayer` (UINT, default 0 = unlimited) - Lives per player before elimination
+- `livesPerTeam` (UINT, default 0 = unlimited) - Shared team lives pool
+- When lives reach 0, disable that team's respawn button and show "Eliminated"
+- Win condition: Last team with remaining lives, or highest score if timer ends
+- Consider: Individual player tracking vs team-wide pool, respawn button text change when eliminated
