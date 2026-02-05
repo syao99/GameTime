@@ -2048,8 +2048,8 @@ class gmKOTH extends gtModule {
 			'',
 			() => {},
 			() => {
-				// Only award points when fully owned (progress == 100)
-				if (self.owningTeam && self.progress === 100 && self.owner.gameState === GameState.PLAYING && !self.gameEnded) {
+				// Award points while owned (even during neutralization attempts)
+				if (self.owningTeam && self.owner.gameState === GameState.PLAYING && !self.gameEnded) {
 					const pointsPerSec = parseInt(self.configUI.pointsOnOwnershipPerSecond.getValue()) || 1;
 					self.teamScores[self.owningTeam] += pointsPerSec;
 					self.updateScoreDisplays();
