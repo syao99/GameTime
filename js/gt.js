@@ -2150,12 +2150,13 @@ class gmKOTH extends gtModule {
 					this.progress = 0;
 					this.owningTeam = null;
 					this.isNeutralizing = false;
+					this.updateButtonStates();  // Re-enable previous owner's button
 					// Point is now neutral, continue holding to capture
 				}
 			} else if (!this.owningTeam) {
-				// Capturing neutral point
+				// Neutral point
 				if (this.capturingTeam === this.activeCapturingTeam || this.progress === 0) {
-					// Same team continuing, or starting fresh
+					// Same team continuing, or starting fresh - capture
 					this.capturingTeam = this.activeCapturingTeam;
 					this.progress += this.progressIncrement;
 					if (this.progress >= 100) {
@@ -2163,9 +2164,17 @@ class gmKOTH extends gtModule {
 						this.completeCapture(this.activeCapturingTeam);
 						return;
 					}
+				} else {
+					// Different team pressing - continue decay of other team's progress
+					this.progress -= this.progressIncrement;
+					if (this.progress <= 0) {
+						this.progress = 0;
+						this.capturingTeam = null;
+						// Now the active team can start capturing (handled next tick)
+					}
 				}
-				// If capturingTeam is different, wait for decay (handled in else branch)
 			}
+			// If owner presses their own button (owningTeam === activeCapturingTeam), do nothing
 		} else {
 			// No one pressing - handle decay
 			if (this.owningTeam && this.progress < 100) {
@@ -2212,10 +2221,11 @@ class gmKOTH extends gtModule {
 		const progressRounded = Math.round(this.progress);
 
 		if (this.owningTeam) {
-			if (this.progress === 100 && !this.activeCapturingTeam) {
+			// Check if fully owned (100%) OR if owner is pressing their own button (no neutralization)
+			if (this.progress === 100 && (!this.activeCapturingTeam || this.activeCapturingTeam === this.owningTeam)) {
 				this.gameUI.pointStatus.setValue('Owned by ' + this.owningTeam);
 			} else {
-				// Being neutralized
+				// Being neutralized by another team
 				this.gameUI.pointStatus.setValue(progressRounded + '% (Neutralizing...)');
 			}
 		} else {
