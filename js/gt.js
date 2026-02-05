@@ -1413,30 +1413,18 @@ class gmTDM extends gtModule {
 	constructor(owner) {
 		super(owner);
 		this.teamScores = {};
-		this.teamRespawns = {};
+		this.respawnRequestCount = 0;
+		this.gameEnded = false;
 	}
 	configUI = {
-		pointsPerKill: new gtUIBinding(
+		pointsPerDeath: new gtUIBinding(
 			this,
 			UIValueSource.VALUE,
 			{
-				containerID: 'c_points_per_kill',
-				selfID: 'points_per_kill',
-				displayName: 'Points Per Kill',
+				containerID: 'c_points_per_death',
+				selfID: 'points_per_death',
+				displayName: 'Points Subtracted Per Death',
 				value: 1,
-			},
-			UIBindingTypeTemplate.RANGEDINT,
-			ValidationFunction.UINT,
-			'gamemode_typespecific',
-		),
-		respawnsPerInterval: new gtUIBinding(
-			this,
-			UIValueSource.VALUE,
-			{
-				containerID: 'c_respawns_per_interval',
-				selfID: 'respawns_per_interval',
-				displayName: 'Respawns Per Interval',
-				value: 5,
 			},
 			UIBindingTypeTemplate.RANGEDINT,
 			ValidationFunction.UINT,
@@ -1463,16 +1451,16 @@ class gmTDM extends gtModule {
 		const self = this;
 		const activeTeams = this.owner.getActiveTeams();
 
-		// Respawn timer display
+		// Rolling Respawn Timer label
 		this.gameUI.respawnTimerLabel = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
 			{
 				containerID: 'respawn_timer_label_container',
 				selfID: 'respawn_timer_label',
-				displayName: 'Next Respawn',
-				value: 'Next Respawn In:',
-				tag: 'span',
+				displayName: 'Rolling Respawn Timer',
+				value: 'Rolling Respawn Timer:',
+				tag: 'h4',
 			},
 			UIBindingTypeTemplate.SIMPLE,
 			ValidationFunction.NONE,
@@ -1496,15 +1484,47 @@ class gmTDM extends gtModule {
 				comp.updateValue(formatted);
 			},
 			() => {
-				// Timer ended - grant respawns to all teams
-				self.grantRespawns();
+				// Timer ended - show respawn notification
+				self.processRespawnWave();
 				// Reset and restart timer
 				self.components.respawnTimer.timer.reset();
 				self.components.respawnTimer.play();
 			},
 		);
 
-		// Create score/respawn displays and kill buttons for each team
+		// Respawn notification display (separate from main status)
+		this.gameUI.respawnNotification = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'respawn_notification_container',
+				selfID: 'respawn_notification',
+				displayName: 'Respawn Notification',
+				value: '',
+				tag: 'div',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		// Pending respawn count display
+		this.gameUI.pendingRespawns = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'pending_respawns_container',
+				selfID: 'pending_respawns',
+				displayName: 'Pending Respawns',
+				value: 'Pending Respawns: 0',
+				tag: 'span',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		// Create score displays and respawn request buttons for each team
 		for (const team of activeTeams) {
 			const teamLower = team.toLowerCase();
 
@@ -1532,7 +1552,7 @@ class gmTDM extends gtModule {
 					containerID: 'score_container_' + teamLower,
 					selfID: 'score_' + teamLower,
 					displayName: 'Score',
-					value: '0',
+					value: 'Score: 0',
 					tag: 'span',
 				},
 				UIBindingTypeTemplate.SIMPLE,
@@ -1540,83 +1560,184 @@ class gmTDM extends gtModule {
 				'team_section_' + teamLower,
 			);
 
-			// Respawn count display
-			this.gameUI['respawns_' + teamLower] = new gtUIBinding(
+			// Request Respawn button
+			this.gameUI['respawn_btn_' + teamLower] = new gtUIBinding(
 				this,
 				UIValueSource.INNERTEXT,
 				{
-					containerID: 'respawns_container_' + teamLower,
-					selfID: 'respawns_' + teamLower,
-					displayName: 'Respawns',
-					value: '0',
-					tag: 'span',
-				},
-				UIBindingTypeTemplate.SIMPLE,
-				ValidationFunction.NONE,
-				'team_section_' + teamLower,
-			);
-
-			// Kill button (press when you eliminate this team's player)
-			this.gameUI['kill_btn_' + teamLower] = new gtUIBinding(
-				this,
-				UIValueSource.INNERTEXT,
-				{
-					containerID: 'kill_btn_container_' + teamLower,
-					selfID: 'kill_btn_' + teamLower,
-					displayName: 'Kill ' + team,
-					value: 'Kill ' + team,
+					containerID: 'respawn_btn_container_' + teamLower,
+					selfID: 'respawn_btn_' + teamLower,
+					displayName: 'Request Respawn ' + team,
+					value: 'Request Respawn ' + team,
 				},
 				UIBindingTypeTemplate.BUTTON,
 				ValidationFunction.NONE,
 				'team_section_' + teamLower,
-				() => self.registerKill(team),
+				() => self.requestRespawn(team),
 			);
 		}
 	}
 
-	registerKill(targetTeam) {
-		const teamLower = targetTeam.toLowerCase();
-		const activeTeams = this.owner.getActiveTeams();
+	requestRespawn(team) {
+		if (this.gameEnded) return;
+		if (this.owner.gameState !== GameState.PLAYING) return;
 
-		// Decrement target team's respawns
-		if (this.teamRespawns[targetTeam] > 0) {
-			this.teamRespawns[targetTeam]--;
-			this.gameUI['respawns_' + teamLower].setValue(this.teamRespawns[targetTeam].toString());
+		const teamLower = team.toLowerCase();
+		const pointsPerDeath = parseInt(this.configUI.pointsPerDeath.getValue()) || 1;
+
+		// Subtract points from this team's score (allow negative)
+		this.teamScores[team] -= pointsPerDeath;
+		this.gameUI['score_' + teamLower].setValue('Score: ' + this.teamScores[team]);
+
+		// Increment global respawn request count
+		this.respawnRequestCount++;
+		this.gameUI.pendingRespawns.setValue('Pending Respawns: ' + this.respawnRequestCount);
+
+		// Clear any previous notification
+		this.gameUI.respawnNotification.setValue('');
+	}
+
+	processRespawnWave() {
+		if (this.gameEnded) return;
+
+		const count = this.respawnRequestCount;
+		if (count > 0) {
+			// Show notification with proper singular/plural
+			const playerWord = count === 1 ? 'Player Respawns' : 'Players Respawn';
+			this.gameUI.respawnNotification.setValue(count + ' ' + playerWord);
+
+			// Clear notification after 3 seconds
+			const self = this;
+			setTimeout(() => {
+				// Check if game hasn't ended and element still exists
+				if (!self.gameEnded && self.gameUI.respawnNotification && typeof self.gameUI.respawnNotification.setValue === 'function') {
+					self.gameUI.respawnNotification.setValue('');
+				}
+			}, 3000);
 		}
 
-		// Award points to other teams (simplified: all other teams get points)
-		const pointsPerKill = parseInt(this.configUI.pointsPerKill.getValue()) || 1;
+		// Reset count
+		this.respawnRequestCount = 0;
+		if (this.gameUI.pendingRespawns) {
+			this.gameUI.pendingRespawns.setValue('Pending Respawns: 0');
+		}
+	}
+
+	showResultsScreen() {
+		this.gameEnded = true;
+		const activeTeams = this.owner.getActiveTeams();
+
+		// Stop the respawn timer
+		if (this.components.respawnTimer) {
+			this.components.respawnTimer.stop();
+		}
+
+		// Find winner(s) - highest score wins (least negative = fewest deaths)
+		let highestScore = -Infinity;
+		let winners = [];
+
 		for (const team of activeTeams) {
-			if (team !== targetTeam) {
-				this.teamScores[team] += pointsPerKill;
-				this.gameUI['score_' + team.toLowerCase()].setValue(this.teamScores[team].toString());
+			const score = this.teamScores[team];
+			if (score > highestScore) {
+				highestScore = score;
+				winners = [team];
+			} else if (score === highestScore) {
+				winners.push(team);
 			}
 		}
 
-		// Check win condition (score limit)
-		this.checkWinCondition();
-	}
-
-	grantRespawns() {
-		const activeTeams = this.owner.getActiveTeams();
-		const respawnsPerInterval = parseInt(this.configUI.respawnsPerInterval.getValue()) || 5;
-
-		for (const team of activeTeams) {
-			this.teamRespawns[team] += respawnsPerInterval;
-			this.gameUI['respawns_' + team.toLowerCase()].setValue(this.teamRespawns[team].toString());
-		}
-	}
-
-	checkWinCondition() {
-		const scoreLimit = this.owner.universal.configUI.scoreLimit.getValue();
-		const activeTeams = this.owner.getActiveTeams();
-
-		for (const team of activeTeams) {
-			if (this.teamScores[team] >= scoreLimit) {
-				this.owner.universal.gameUI.status.setValue(team + ' Wins!');
-				this.owner.triggerAction(TriggerAction.STOP);
-				return;
+		// Clear game UI elements
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
 			}
+		}
+		this.gameUI = {};
+
+		// Remove component UI elements
+		for (const key in this.components) {
+			if (this.components[key] && this.components[key].uiBinding && typeof this.components[key].uiBinding.remove === 'function') {
+				this.components[key].uiBinding.remove();
+			}
+		}
+
+		// Create results screen
+		// Results header
+		this.gameUI.resultsHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'results_header_container',
+				selfID: 'results_header',
+				displayName: 'Results',
+				value: 'GAME OVER',
+				tag: 'h1',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		// Winner display
+		let winnerText;
+		if (winners.length === 1) {
+			winnerText = winners[0] + ' Wins!';
+		} else {
+			winnerText = 'Tie: ' + winners.join(' & ');
+		}
+
+		this.gameUI.winnerDisplay = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'winner_display_container',
+				selfID: 'winner_display',
+				displayName: 'Winner',
+				value: winnerText,
+				tag: 'h2',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		// Scores header
+		this.gameUI.scoresHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'scores_header_container',
+				selfID: 'scores_header',
+				displayName: 'Final Scores',
+				value: 'Final Scores:',
+				tag: 'h3',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		// Display each team's final score
+		for (const team of activeTeams) {
+			const teamLower = team.toLowerCase();
+			const score = this.teamScores[team];
+			const isWinner = winners.includes(team);
+			const displayText = team + ': ' + score + (isWinner ? ' (Winner)' : '');
+
+			this.gameUI['final_score_' + teamLower] = new gtUIBinding(
+				this,
+				UIValueSource.INNERTEXT,
+				{
+					containerID: 'final_score_container_' + teamLower,
+					selfID: 'final_score_' + teamLower,
+					displayName: team + ' Final Score',
+					value: displayText,
+					tag: 'p',
+				},
+				UIBindingTypeTemplate.SIMPLE,
+				ValidationFunction.NONE,
+				'game_ui',
+			);
 		}
 	}
 
@@ -1625,11 +1746,12 @@ class gmTDM extends gtModule {
 
 		const activeTeams = this.owner.getActiveTeams();
 
-		// Initialize scores and respawns
+		// Initialize scores (start at 0)
 		for (const team of activeTeams) {
 			this.teamScores[team] = 0;
-			this.teamRespawns[team] = 0;
 		}
+		this.respawnRequestCount = 0;
+		this.gameEnded = false;
 
 		// Initialize components (creates uiBinding and timer)
 		super.onInitPlay();
@@ -1657,6 +1779,10 @@ class gmTDM extends gtModule {
 
 	onStop() {
 		super.onStop();
+		// Show results screen when game ends
+		if (!this.gameEnded) {
+			this.showResultsScreen();
+		}
 	}
 
 	remove() {
