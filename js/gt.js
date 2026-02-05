@@ -717,6 +717,33 @@ class gtUIBinding {
 			}
 		}
 	}
+	filterSelectOptions(allowedValues, alwaysAllowed = []) {
+		if (this.valueSource !== UIValueSource.VALUE) return;
+		if (!this.thisElem || this.thisElem.tagName !== 'SELECT') return;
+		const currentValue = this.thisElem.value;
+		let currentValueAllowed = alwaysAllowed.includes(currentValue) || allowedValues.includes(currentValue);
+
+		// Hide/show options
+		const options = this.thisElem.querySelectorAll('option');
+		for (const option of options) {
+			if (alwaysAllowed.includes(option.value) || allowedValues.includes(option.value)) {
+				option.classList.remove('hide');
+				option.disabled = false;
+			} else {
+				option.classList.add('hide');
+				option.disabled = true;
+			}
+		}
+
+		// Reset to first allowed value if current selection is no longer allowed
+		if (!currentValueAllowed) {
+			if (alwaysAllowed.length > 0) {
+				this.thisElem.value = alwaysAllowed[0];
+			} else if (allowedValues.length > 0) {
+				this.thisElem.value = allowedValues[0];
+			}
+		}
+	}
 }
 
 
@@ -976,8 +1003,15 @@ class gtGameManager {
 	}
 	filterUsableByTeams() {
 		const activeTeams = this.getActiveTeams();
-		if (this.gametypeSpecific && this.gametypeSpecific.configUI && this.gametypeSpecific.configUI.usableByTeams) {
-			this.gametypeSpecific.configUI.usableByTeams.filterCheckboxes(activeTeams);
+		if (this.gametypeSpecific && this.gametypeSpecific.configUI) {
+			// Filter usableByTeams checkboxes
+			if (this.gametypeSpecific.configUI.usableByTeams) {
+				this.gametypeSpecific.configUI.usableByTeams.filterCheckboxes(activeTeams);
+			}
+			// Filter startingTeam dropdown (for KOTH)
+			if (this.gametypeSpecific.configUI.startingTeam) {
+				this.gametypeSpecific.configUI.startingTeam.filterSelectOptions(activeTeams, ['None']);
+			}
 		}
 	}
 	setCompleteConfig(config) {
@@ -1889,13 +1923,15 @@ class gmKOTH extends gtModule {
 	constructor(owner) {
 		super(owner);
 		this.teamScores = {};
-		this.teamCaptureProgress = {};  // Per-team capture progress
-		this.activeCapturers = {};      // Which teams are currently holding their button
-		this.owningTeam = null;
+		this.owningTeam = null;          // Team that owns, or null if neutral
+		this.progress = 0;               // 0-100, unified progress meter
+		this.capturingTeam = null;       // Team whose capture progress this is (when neutral)
+		this.activeCapturingTeam = null; // Team currently holding button (first to press wins)
+		this.isNeutralizing = false;     // True if reducing owned point
 		this.teamsCaptured = {};
 		this.gameEnded = false;
-		this.decayInterval = null;
-		this.progressIncrement = 0;     // Calculated from timeToCap
+		this.tickInterval = null;
+		this.progressIncrement = 0;      // Calculated from timeToCap
 	}
 	configUI = {
 		startingTeam: new gtUIBinding(
@@ -1985,7 +2021,7 @@ class gmKOTH extends gtModule {
 		const self = this;
 		const usableTeams = this.configUI.usableByTeams.getValue();
 
-		// Point status display
+		// Unified point status display (shows Neutral, XX% (Team), XX% (Neutralizing...), Owned by Team)
 		this.gameUI.pointStatus = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
@@ -2012,7 +2048,8 @@ class gmKOTH extends gtModule {
 			'',
 			() => {},
 			() => {
-				if (self.owningTeam && self.owner.gameState === GameState.PLAYING && !self.gameEnded) {
+				// Only award points when fully owned (progress == 100)
+				if (self.owningTeam && self.progress === 100 && self.owner.gameState === GameState.PLAYING && !self.gameEnded) {
 					const pointsPerSec = parseInt(self.configUI.pointsOnOwnershipPerSecond.getValue()) || 1;
 					self.teamScores[self.owningTeam] += pointsPerSec;
 					self.updateScoreDisplays();
@@ -2022,11 +2059,11 @@ class gmKOTH extends gtModule {
 			() => {},
 		);
 
-		// Capture buttons and progress for each usable team
+		// Capture buttons and score displays for each usable team
 		for (const team of usableTeams) {
 			const teamLower = team.toLowerCase();
 
-			// Team section
+			// Team section (shows score)
 			this.gameUI['section_' + teamLower] = new gtUIBinding(
 				this,
 				UIValueSource.INNERTEXT,
@@ -2042,23 +2079,7 @@ class gmKOTH extends gtModule {
 				'game_ui',
 			);
 
-			// Per-team capture progress display
-			this.gameUI['progress_' + teamLower] = new gtUIBinding(
-				this,
-				UIValueSource.INNERTEXT,
-				{
-					containerID: 'progress_container_' + teamLower,
-					selfID: 'progress_' + teamLower,
-					displayName: team + ' Progress',
-					value: 'Capture: 0%',
-					tag: 'span',
-				},
-				UIBindingTypeTemplate.SIMPLE,
-				ValidationFunction.NONE,
-				'koth_section_' + teamLower,
-			);
-
-			// Capture button (hold to capture)
+			// Capture button (hold to capture/neutralize)
 			this.gameUI['cap_btn_' + teamLower] = new gtUIBinding(
 				this,
 				UIValueSource.INNERTEXT,
@@ -2098,68 +2119,88 @@ class gmKOTH extends gtModule {
 		const canOnlyCapOnce = this.configUI.canOnlyCapOnce.getValue();
 		if (canOnlyCapOnce && this.teamsCaptured[team]) return;
 
-		// Can't capture own point
-		if (this.owningTeam === team) return;
+		// Can't capture own point (when fully owned)
+		if (this.owningTeam === team && this.progress === 100) return;
 
-		this.activeCapturers[team] = true;
+		// First to press wins - ignore if someone else is already capturing
+		if (this.activeCapturingTeam && this.activeCapturingTeam !== team) return;
+
+		this.activeCapturingTeam = team;
 	}
 
 	stopCapture(team) {
-		this.activeCapturers[team] = false;
+		// Only clear if this team was the active capturer
+		if (this.activeCapturingTeam === team) {
+			this.activeCapturingTeam = null;
+		}
 	}
 
-	// Main tick function - handles both capture progress and decay
+	// Main tick function - handles capture, neutralization, and decay
 	processTick() {
 		if (this.gameEnded) return;
 		if (this.owner.gameState !== GameState.PLAYING) return;
 
-		const usableTeams = this.configUI.usableByTeams.getValue();
-
-		for (const team of usableTeams) {
-			// Skip owning team
-			if (this.owningTeam === team) continue;
-
-			if (this.activeCapturers[team]) {
-				// Team is holding button - increase their progress
-				this.teamCaptureProgress[team] += this.progressIncrement;
-				if (this.teamCaptureProgress[team] >= 100) {
-					this.teamCaptureProgress[team] = 100;
-					this.completeCapture(team);
-					return; // Exit after capture
+		if (this.activeCapturingTeam) {
+			// Someone is holding a button
+			if (this.owningTeam && this.owningTeam !== this.activeCapturingTeam) {
+				// Neutralizing an owned point
+				this.isNeutralizing = true;
+				this.progress -= this.progressIncrement;
+				if (this.progress <= 0) {
+					this.progress = 0;
+					this.owningTeam = null;
+					this.isNeutralizing = false;
+					// Point is now neutral, continue holding to capture
 				}
-			} else {
-				// Team is not holding button - decay their progress
-				if (this.teamCaptureProgress[team] > 0) {
-					this.teamCaptureProgress[team] -= this.progressIncrement;
-					if (this.teamCaptureProgress[team] < 0) {
-						this.teamCaptureProgress[team] = 0;
+			} else if (!this.owningTeam) {
+				// Capturing neutral point
+				if (this.capturingTeam === this.activeCapturingTeam || this.progress === 0) {
+					// Same team continuing, or starting fresh
+					this.capturingTeam = this.activeCapturingTeam;
+					this.progress += this.progressIncrement;
+					if (this.progress >= 100) {
+						this.progress = 100;
+						this.completeCapture(this.activeCapturingTeam);
+						return;
 					}
+				}
+				// If capturingTeam is different, wait for decay (handled in else branch)
+			}
+		} else {
+			// No one pressing - handle decay
+			if (this.owningTeam && this.progress < 100) {
+				// Ownership recovering from partial neutralization
+				this.progress += this.progressIncrement;
+				if (this.progress >= 100) {
+					this.progress = 100;
+					this.isNeutralizing = false;
+				}
+			} else if (!this.owningTeam && this.progress > 0) {
+				// Capture progress decaying
+				this.progress -= this.progressIncrement;
+				if (this.progress <= 0) {
+					this.progress = 0;
+					this.capturingTeam = null;
 				}
 			}
 		}
 
-		this.updateAllProgressDisplays();
+		this.updatePointStatus();
 	}
 
 	completeCapture(team) {
-		const usableTeams = this.configUI.usableByTeams.getValue();
-
 		// Set new owner
 		this.owningTeam = team;
+		this.progress = 100;
+		this.capturingTeam = null;
 		this.teamsCaptured[team] = true;
-
-		// Reset all capture progress
-		for (const t of usableTeams) {
-			this.teamCaptureProgress[t] = 0;
-			this.activeCapturers[t] = false;
-		}
+		this.isNeutralizing = false;
 
 		// Award capture points
 		const pointsForCap = parseInt(this.configUI.pointsForCap.getValue()) || 5;
 		this.teamScores[team] += pointsForCap;
 
 		this.updatePointStatus();
-		this.updateAllProgressDisplays();
 		this.updateScoreDisplays();
 		this.updateButtonStates();
 		this.checkWinCondition();
@@ -2167,20 +2208,22 @@ class gmKOTH extends gtModule {
 
 	updatePointStatus() {
 		if (!this.gameUI.pointStatus) return;
-		if (this.owningTeam) {
-			this.gameUI.pointStatus.setValue('Owned by ' + this.owningTeam);
-		} else {
-			this.gameUI.pointStatus.setValue('Neutral');
-		}
-	}
 
-	updateAllProgressDisplays() {
-		const usableTeams = this.configUI.usableByTeams.getValue();
-		for (const team of usableTeams) {
-			const teamLower = team.toLowerCase();
-			const progress = Math.round(this.teamCaptureProgress[team] || 0);
-			if (this.gameUI['progress_' + teamLower]) {
-				this.gameUI['progress_' + teamLower].setValue('Capture: ' + progress + '%');
+		const progressRounded = Math.round(this.progress);
+
+		if (this.owningTeam) {
+			if (this.progress === 100 && !this.activeCapturingTeam) {
+				this.gameUI.pointStatus.setValue('Owned by ' + this.owningTeam);
+			} else {
+				// Being neutralized
+				this.gameUI.pointStatus.setValue(progressRounded + '% (Neutralizing...)');
+			}
+		} else {
+			if (this.progress === 0) {
+				this.gameUI.pointStatus.setValue('Neutral');
+			} else {
+				// Being captured
+				this.gameUI.pointStatus.setValue(progressRounded + '% (' + this.capturingTeam + ')');
 			}
 		}
 	}
@@ -2202,8 +2245,8 @@ class gmKOTH extends gtModule {
 			const teamLower = team.toLowerCase();
 			const btn = this.gameUI['cap_btn_' + teamLower];
 			if (btn && btn.thisElem) {
-				if (this.owningTeam === team) {
-					// Grey out owner's button
+				// Grey out owner's button when fully owned (progress == 100)
+				if (this.owningTeam === team && this.progress === 100) {
 					btn.thisElem.disabled = true;
 					btn.thisElem.classList.add('disabled');
 					btn.setValue('Point Owned');
@@ -2225,7 +2268,7 @@ class gmKOTH extends gtModule {
 				if (!enabled) {
 					btn.thisElem.disabled = true;
 					btn.thisElem.classList.add('disabled');
-				} else if (this.owningTeam !== team) {
+				} else if (!(this.owningTeam === team && this.progress === 100)) {
 					btn.thisElem.disabled = false;
 					btn.thisElem.classList.remove('disabled');
 				}
@@ -2250,10 +2293,10 @@ class gmKOTH extends gtModule {
 		this.gameEnded = true;
 		const usableTeams = this.configUI.usableByTeams.getValue();
 
-		// Stop decay interval
-		if (this.decayInterval) {
-			clearInterval(this.decayInterval);
-			this.decayInterval = null;
+		// Stop tick interval
+		if (this.tickInterval) {
+			clearInterval(this.tickInterval);
+			this.tickInterval = null;
 		}
 
 		// Find winner(s) - highest score wins
@@ -2378,10 +2421,10 @@ class gmKOTH extends gtModule {
 		}
 		this.components = {};
 
-		// Clear any existing decay interval
-		if (this.decayInterval) {
-			clearInterval(this.decayInterval);
-			this.decayInterval = null;
+		// Clear any existing tick interval
+		if (this.tickInterval) {
+			clearInterval(this.tickInterval);
+			this.tickInterval = null;
 		}
 
 		this.createComponents();
@@ -2393,17 +2436,22 @@ class gmKOTH extends gtModule {
 		// Calculate progress increment (10 ticks per second)
 		this.progressIncrement = 100 / (timeToCap * 10);
 
-		// Initialize scores and progress
+		// Initialize scores
 		for (const team of usableTeams) {
 			this.teamScores[team] = 0;
-			this.teamCaptureProgress[team] = 0;
-			this.activeCapturers[team] = false;
 			this.teamsCaptured[team] = false;
 		}
+
+		// Reset unified progress state
+		this.progress = 0;
+		this.capturingTeam = null;
+		this.activeCapturingTeam = null;
+		this.isNeutralizing = false;
 
 		// Set starting team if specified
 		if (startingTeam !== 'None' && usableTeams.includes(startingTeam)) {
 			this.owningTeam = startingTeam;
+			this.progress = 100;  // Fully owned
 		} else {
 			this.owningTeam = null;
 		}
@@ -2414,7 +2462,6 @@ class gmKOTH extends gtModule {
 		super.onInitPlay();
 
 		this.updatePointStatus();
-		this.updateAllProgressDisplays();
 		this.updateScoreDisplays();
 		this.updateButtonStates();
 
@@ -2435,9 +2482,9 @@ class gmKOTH extends gtModule {
 			super.onPlay();
 			this.setButtonsEnabled(true);
 			this.updateButtonStates();
-			// Resume the decay/capture tick interval
-			if (!this.decayInterval) {
-				this.decayInterval = setInterval(() => this.processTick(), 100);
+			// Resume the tick interval
+			if (!this.tickInterval) {
+				this.tickInterval = setInterval(() => this.processTick(), 100);
 			}
 		}
 	}
@@ -2448,31 +2495,25 @@ class gmKOTH extends gtModule {
 			super.onPlay();
 			this.setButtonsEnabled(true);
 			this.updateButtonStates();
-			// Start the decay/capture tick interval
-			if (!this.decayInterval) {
-				this.decayInterval = setInterval(() => this.processTick(), 100);
+			// Start the tick interval
+			if (!this.tickInterval) {
+				this.tickInterval = setInterval(() => this.processTick(), 100);
 			}
 		}
 	}
 
 	onPause() {
-		// Stop all captures
-		const usableTeams = this.configUI.usableByTeams.getValue();
-		for (const team of usableTeams) {
-			this.activeCapturers[team] = false;
-		}
+		// Clear active capturer on pause
+		this.activeCapturingTeam = null;
 		super.onPause();
 	}
 
 	onStop() {
-		// Stop all captures
-		const usableTeams = this.configUI.usableByTeams.getValue();
-		for (const team of usableTeams) {
-			this.activeCapturers[team] = false;
-		}
-		if (this.decayInterval) {
-			clearInterval(this.decayInterval);
-			this.decayInterval = null;
+		// Clear active capturer
+		this.activeCapturingTeam = null;
+		if (this.tickInterval) {
+			clearInterval(this.tickInterval);
+			this.tickInterval = null;
 		}
 		super.onStop();
 		// Show results screen when game ends
@@ -2482,13 +2523,10 @@ class gmKOTH extends gtModule {
 	}
 
 	remove() {
-		const usableTeams = this.configUI.usableByTeams.getValue();
-		for (const team of usableTeams) {
-			this.activeCapturers[team] = false;
-		}
-		if (this.decayInterval) {
-			clearInterval(this.decayInterval);
-			this.decayInterval = null;
+		this.activeCapturingTeam = null;
+		if (this.tickInterval) {
+			clearInterval(this.tickInterval);
+			this.tickInterval = null;
 		}
 		for (const key in this.gameUI) {
 			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
