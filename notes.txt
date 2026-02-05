@@ -9,3 +9,17 @@ consider UI improvements for delete & delete all, ignore for now.
 bug with configuring objective - remote value (from config object) stops updating after subsequent attempts. check function call.
 
 concepts: raspi terminal app? or ESP32 native app w/ I2C screen
+
+p1:
+remaining tasks for disarm game mode:
+- disarm game: hide payload timer, have a "tick" instead that gradually increases according to ??? rules. (double the tick speed everytime half of the remaining time is reached, starting from 1 tick per second.)
+- bug: when a game of disarm ends, and a new one begins, the "hold to arm" button is broken and cancels the action shortly after starting.
+- gradual progress decay: just like we have in KOTH/capture point, let's have the progress gradually decay (at the same rate it grew) when attempts to arm or disarm are not completed. instead of instantly removing all progress.
+
+p2:
+remaining tasks for 3T game mode:
+- player's role buttons are clickable before game begins, good! however, pressing button does not reveal their role text.
+- bug: starting the game duplicates the player buttons UI.
+- after the game starts, the app is intended to be used by a moderator, if used. moderator should tap the corresponding player button to mark them as eliminated from the current session.
+- at the end of the game (whether from stop button or elapsed game timer), clear the player buttons and reveal the game status on who won (win condition: whether all traitors were eliminated, otherwise innocents win)
+

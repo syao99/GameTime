@@ -2558,6 +2558,7 @@ class gmDisarm extends gtModule {
 		this.defenderScore = 0;
 		this.isArming = false;
 		this.isDisarming = false;
+		this.gameEnded = false;
 	}
 	configUI = {
 		usableByTeams: new gtUIBinding(
@@ -2821,6 +2822,7 @@ class gmDisarm extends gtModule {
 	startArm(team) {
 		if (this.owner.gameState !== GameState.PLAYING) return;
 		if (!this.owner.universal.gameStarted) return;
+		if (this.gameEnded) return;
 		if (this.deviceState !== 'UNARMED') return;
 
 		this.armingTeam = team;
@@ -2875,6 +2877,7 @@ class gmDisarm extends gtModule {
 
 		this.updateDeviceStatus();
 		this.updateScoreDisplays();
+		this.updateButtonStates();
 
 		// Start detonation timer
 		const tickTimeArr = this.configUI.timeToTick.getValue();
@@ -2900,6 +2903,8 @@ class gmDisarm extends gtModule {
 
 	startDisarm() {
 		if (this.owner.gameState !== GameState.PLAYING) return;
+		if (!this.owner.universal.gameStarted) return;
+		if (this.gameEnded) return;
 		if (this.deviceState !== 'ARMED') return;
 
 		this.isDisarming = true;
@@ -2955,9 +2960,9 @@ class gmDisarm extends gtModule {
 
 		this.updateDeviceStatus();
 		this.updateScoreDisplays();
+		this.updateButtonStates();
 
 		// Defenders win this round
-		this.owner.universal.gameUI.status.setValue('Bomb Disarmed! Defenders Win!');
 		this.owner.triggerAction(TriggerAction.STOP);
 	}
 
@@ -2970,9 +2975,9 @@ class gmDisarm extends gtModule {
 
 		this.updateDeviceStatus();
 		this.updateScoreDisplays();
+		this.updateButtonStates();
 
 		// Attackers win
-		this.owner.universal.gameUI.status.setValue('BOOM! Attackers Win!');
 		this.owner.triggerAction(TriggerAction.STOP);
 	}
 
@@ -2995,7 +3000,100 @@ class gmDisarm extends gtModule {
 		this.gameUI.defenderScore.setValue('Defenders: ' + this.defenderScore + ' pts');
 	}
 
+	setButtonsEnabled(enabled) {
+		const attackerTeams = this.configUI.usableByTeams.getValue();
+
+		// Arm buttons
+		for (const team of attackerTeams) {
+			const teamLower = team.toLowerCase();
+			const btn = this.gameUI['arm_btn_' + teamLower];
+			if (btn && btn.thisElem) {
+				if (!enabled || this.deviceState !== 'UNARMED') {
+					btn.thisElem.disabled = true;
+					btn.thisElem.classList.add('disabled');
+				} else {
+					btn.thisElem.disabled = false;
+					btn.thisElem.classList.remove('disabled');
+				}
+			}
+		}
+
+		// Disarm button
+		if (this.gameUI.disarmBtn && this.gameUI.disarmBtn.thisElem) {
+			if (!enabled || (this.deviceState !== 'ARMED' && this.deviceState !== 'DISARMING')) {
+				this.gameUI.disarmBtn.thisElem.disabled = true;
+				this.gameUI.disarmBtn.thisElem.classList.add('disabled');
+			} else {
+				this.gameUI.disarmBtn.thisElem.disabled = false;
+				this.gameUI.disarmBtn.thisElem.classList.remove('disabled');
+			}
+		}
+	}
+
+	updateButtonStates() {
+		// Update button states based on device state
+		const attackerTeams = this.configUI.usableByTeams.getValue();
+
+		// Arm buttons - only enabled when UNARMED
+		for (const team of attackerTeams) {
+			const teamLower = team.toLowerCase();
+			const btn = this.gameUI['arm_btn_' + teamLower];
+			if (btn && btn.thisElem) {
+				if (this.deviceState === 'UNARMED' && !this.gameEnded) {
+					btn.thisElem.disabled = false;
+					btn.thisElem.classList.remove('disabled');
+					btn.setValue('Hold to Arm (' + team + ')');
+				} else {
+					btn.thisElem.disabled = true;
+					btn.thisElem.classList.add('disabled');
+					if (this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') {
+						btn.setValue('Device Armed');
+					} else if (this.deviceState === 'DETONATED') {
+						btn.setValue('Detonated');
+					} else if (this.deviceState === 'DISARMED') {
+						btn.setValue('Disarmed');
+					}
+				}
+			}
+		}
+
+		// Disarm button - only enabled when ARMED
+		if (this.gameUI.disarmBtn && this.gameUI.disarmBtn.thisElem) {
+			if ((this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') && !this.gameEnded) {
+				this.gameUI.disarmBtn.thisElem.disabled = false;
+				this.gameUI.disarmBtn.thisElem.classList.remove('disabled');
+				this.gameUI.disarmBtn.setValue('Hold to Disarm');
+			} else {
+				this.gameUI.disarmBtn.thisElem.disabled = true;
+				this.gameUI.disarmBtn.thisElem.classList.add('disabled');
+				if (this.deviceState === 'UNARMED') {
+					this.gameUI.disarmBtn.setValue('Device Not Armed');
+				} else if (this.deviceState === 'DETONATED') {
+					this.gameUI.disarmBtn.setValue('Detonated');
+				} else if (this.deviceState === 'DISARMED') {
+					this.gameUI.disarmBtn.setValue('Disarmed');
+				}
+			}
+		}
+	}
+
 	onInitPlay() {
+		// Clean up any existing UI elements (e.g., from results screen)
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Clean up existing components
+		for (const key in this.components) {
+			if (this.components[key] && typeof this.components[key].remove === 'function') {
+				this.components[key].remove();
+			}
+		}
+		this.components = {};
+
 		this.createComponents();
 
 		// Reset state
@@ -3004,6 +3102,7 @@ class gmDisarm extends gtModule {
 		this.disarmProgress = 0;
 		this.attackerScore = 0;
 		this.defenderScore = 0;
+		this.gameEnded = false;
 
 		// Initialize components (creates uiBinding and timer)
 		super.onInitPlay();
@@ -3018,10 +3117,16 @@ class gmDisarm extends gtModule {
 				this.components.detonationTimer.uiBinding.containerElem.hide();
 			}
 		}
+
+		// Disable buttons until game starts
+		this.setButtonsEnabled(false);
 	}
 
 	onPlay() {
-		if (this.owner.universal.gameStarted) {
+		// Only enable if game has already started (resuming from pause)
+		if (this.owner.universal.gameStarted && !this.gameEnded) {
+			this.setButtonsEnabled(true);
+			this.updateButtonStates();
 			// Resume detonation timer if armed
 			if (this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') {
 				this.components.detonationTimer.play();
@@ -3029,9 +3134,18 @@ class gmDisarm extends gtModule {
 		}
 	}
 
+	onGameStart() {
+		// Called when game actually starts (after countdown)
+		if (!this.gameEnded) {
+			this.setButtonsEnabled(true);
+			this.updateButtonStates();
+		}
+	}
+
 	onPause() {
 		this.stopArm();
 		this.stopDisarm();
+		this.setButtonsEnabled(false);
 		if (this.components.detonationTimer) {
 			this.components.detonationTimer.pause();
 		}
@@ -3040,7 +3154,141 @@ class gmDisarm extends gtModule {
 	onStop() {
 		this.stopArm();
 		this.stopDisarm();
+		if (this.components.detonationTimer) {
+			this.components.detonationTimer.stop();
+		}
 		super.onStop();
+		// Show results screen when game ends
+		if (!this.gameEnded) {
+			this.showResultsScreen();
+		}
+	}
+
+	showResultsScreen() {
+		this.gameEnded = true;
+
+		// Determine winner based on final state and scores
+		let winnerText;
+		if (this.deviceState === 'DETONATED') {
+			winnerText = 'Attackers Win! (Detonation)';
+		} else if (this.deviceState === 'DISARMED') {
+			winnerText = 'Defenders Win! (Disarmed)';
+		} else if (this.attackerScore > this.defenderScore) {
+			winnerText = 'Attackers Win!';
+		} else if (this.defenderScore > this.attackerScore) {
+			winnerText = 'Defenders Win!';
+		} else {
+			winnerText = 'Draw!';
+		}
+
+		// Clear game UI elements
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Remove component UI elements
+		for (const key in this.components) {
+			if (this.components[key] && this.components[key].uiBinding && typeof this.components[key].uiBinding.remove === 'function') {
+				this.components[key].uiBinding.remove();
+			}
+		}
+
+		// Create results screen
+		this.gameUI.resultsHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'results_header_container',
+				selfID: 'results_header',
+				displayName: 'Results',
+				value: 'GAME OVER',
+				tag: 'h1',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.winnerDisplay = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'winner_display_container',
+				selfID: 'winner_display',
+				displayName: 'Winner',
+				value: winnerText,
+				tag: 'h2',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.deviceStateDisplay = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'device_state_container',
+				selfID: 'device_state_display',
+				displayName: 'Device State',
+				value: 'Final Device State: ' + this.deviceState,
+				tag: 'h3',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.scoresHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'scores_header_container',
+				selfID: 'scores_header',
+				displayName: 'Final Scores',
+				value: 'Final Scores:',
+				tag: 'h3',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		const attackerWins = this.attackerScore > this.defenderScore || this.deviceState === 'DETONATED';
+		const defenderWins = this.defenderScore > this.attackerScore || this.deviceState === 'DISARMED';
+
+		this.gameUI.finalAttackerScore = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'final_attacker_score_container',
+				selfID: 'final_attacker_score',
+				displayName: 'Attackers Final Score',
+				value: 'Attackers: ' + this.attackerScore + ' pts' + (attackerWins ? ' (Winner)' : ''),
+				tag: 'p',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.finalDefenderScore = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'final_defender_score_container',
+				selfID: 'final_defender_score',
+				displayName: 'Defenders Final Score',
+				value: 'Defenders: ' + this.defenderScore + ' pts' + (defenderWins ? ' (Winner)' : ''),
+				tag: 'p',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
 	}
 
 	remove() {
