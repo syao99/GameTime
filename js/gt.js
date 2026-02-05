@@ -4024,8 +4024,16 @@ class gtApp {
 	gameManager;
 	goToPlay(){
 		//console.log('goto play');
-		this.gameManager.setConfig(this.configManager.getCurrentPreset());
+		const preset = this.configManager.getCurrentPreset();
+		this.gameManager.setConfig(preset);
 		this.gameManager.initPlay();
+
+		// Update game title with preset name and game type
+		const gameName = preset.universal.gameName;
+		const gameType = preset.universal.gameType;
+		const gameTitle = `${gameName} - ${gameType}`;
+		$('#game h1').innerText = gameTitle;
+
 		SetPage(AppPage.GAME);
 	}
 	init() {

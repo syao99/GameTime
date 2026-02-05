@@ -104,6 +104,10 @@ button:disabled:hover, button.disabled:hover {
 	transform: none;
 }
 
+button i {
+	margin-right: 0.5rem;
+}
+
 .hide {
 	display: none;
 }
@@ -342,12 +346,12 @@ main > section {
 /* Role reveal - full screen overlay */
 #role_reveal_container {
 	width: 100%;
-	padding: 3rem 1rem;
-	margin: 2rem 0;
+	padding: 2rem 1rem;
+	margin: 1rem 0;
 }
 
 #role_reveal {
-	font-size: clamp(2rem, 10vw, 5rem);
+	font-size: clamp(1.5rem, 6vw, 2.5rem);
 	font-weight: bold;
 	text-transform: uppercase;
 	letter-spacing: 0.1em;
@@ -370,22 +374,35 @@ footer p {
 /* Team color classes */
 .team-red, .btn-team-red {
 	--team-color: #ff4444;
-	border-left: 4px solid var(--team-color);
 }
 
 .team-blue, .btn-team-blue {
 	--team-color: #4444ff;
-	border-left: 4px solid var(--team-color);
 }
 
 .team-green, .btn-team-green {
 	--team-color: #44ff44;
-	border-left: 4px solid var(--team-color);
 }
 
 .team-yellow, .btn-team-yellow {
 	--team-color: #ffff44;
+}
+
+/* Team button styling - colored left border */
+.btn-team-red,
+.btn-team-blue,
+.btn-team-green,
+.btn-team-yellow {
 	border-left: 4px solid var(--team-color);
+}
+
+/* Team checkbox styling - colored border all around */
+.team-red input[type="checkbox"],
+.team-blue input[type="checkbox"],
+.team-green input[type="checkbox"],
+.team-yellow input[type="checkbox"] {
+	border: 3px solid var(--team-color);
+	border-radius: 3px;
 }
 
 .eliminated {
