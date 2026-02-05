@@ -3488,6 +3488,8 @@ class gm3T extends gtModule {
 		super(owner);
 		this.playerRoles = []; // Array of roles indexed by player number
 		this.revealingPlayer = null;
+		this.eliminatedPlayers = []; // Track eliminated players
+		this.gameStarted = false; // Differentiate between role reveal phase and gameplay phase
 	}
 	configUI = {
 		totalPlayers: new gtUIBinding(
@@ -3633,23 +3635,23 @@ class gm3T extends gtModule {
 
 			const btn = this.gameUI['player_btn_' + playerNum].thisElem;
 			if (btn) {
+				// Hold-to-reveal role (pre-game)
 				btn.addEventListener('mousedown', () => self.showRole(i));
 				btn.addEventListener('mouseup', () => self.hideRole());
 				btn.addEventListener('mouseleave', () => self.hideRole());
 				btn.addEventListener('touchstart', (e) => { e.preventDefault(); self.showRole(i); });
 				btn.addEventListener('touchend', () => self.hideRole());
 				btn.addEventListener('touchcancel', () => self.hideRole());
-			}
-		}
 
-		// Hide role reveal initially
-		if (this.gameUI.roleReveal.containerElem) {
-			this.gameUI.roleReveal.containerElem.hide();
+				// Click-to-eliminate (during game)
+				btn.addEventListener('click', () => self.toggleElimination(i));
+			}
 		}
 	}
 
 	showRole(playerIndex) {
 		if (playerIndex < 0 || playerIndex >= this.playerRoles.length) return;
+		if (this.gameStarted) return; // Elimination mode
 
 		this.revealingPlayer = playerIndex;
 		const role = this.playerRoles[playerIndex];
@@ -3668,47 +3670,135 @@ class gm3T extends gtModule {
 				break;
 		}
 
+		console.log('🎭 SHOWING ROLE:', roleText, 'for Player', playerIndex + 1);
+
 		this.gameUI.roleReveal.setValue(roleText);
-		if (this.gameUI.roleReveal.containerElem) {
+		if (this.gameUI.roleReveal && this.gameUI.roleReveal.containerElem) {
 			this.gameUI.roleReveal.containerElem.show();
+
+			// Debug: Check CSS visibility
+			const elem = this.gameUI.roleReveal.containerElem;
+			const computed = window.getComputedStyle(elem);
+			console.log('📊 CSS Check - display:', computed.display, '| visibility:', computed.visibility, '| opacity:', computed.opacity, '| has .hide?', elem.classList.contains('hide'));
 		}
 
 		// Hide other UI elements while revealing
-		if (this.gameUI.instructions.containerElem) {
+		if (this.gameUI.instructions && this.gameUI.instructions.containerElem) {
 			this.gameUI.instructions.containerElem.hide();
 		}
-		if (this.gameUI.playersContainer.containerElem) {
+		if (this.gameUI.playersContainer && this.gameUI.playersContainer.containerElem) {
 			this.gameUI.playersContainer.containerElem.hide();
 		}
 	}
 
 	hideRole() {
 		if (this.revealingPlayer === null) return;
+		if (this.gameStarted) return; // Don't hide in elimination mode
+
+		console.log('👻 HIDING ROLE for Player', this.revealingPlayer + 1);
 
 		this.revealingPlayer = null;
 		this.gameUI.roleReveal.setValue('');
 
-		if (this.gameUI.roleReveal.containerElem) {
+		if (this.gameUI.roleReveal && this.gameUI.roleReveal.containerElem) {
 			this.gameUI.roleReveal.containerElem.hide();
 		}
 
 		// Show UI elements again
-		if (this.gameUI.instructions.containerElem) {
+		if (this.gameUI.instructions && this.gameUI.instructions.containerElem) {
 			this.gameUI.instructions.containerElem.show();
 		}
-		if (this.gameUI.playersContainer.containerElem) {
+		if (this.gameUI.playersContainer && this.gameUI.playersContainer.containerElem) {
 			this.gameUI.playersContainer.containerElem.show();
 		}
 	}
 
+	toggleElimination(playerIndex) {
+		if (!this.gameStarted) return;
+		if (playerIndex < 0 || playerIndex >= this.playerRoles.length) return;
+
+		const playerNum = playerIndex + 1;
+		const btn = this.gameUI['player_btn_' + playerNum];
+		if (!btn || !btn.thisElem) return;
+
+		// Toggle elimination status
+		const wasEliminated = this.eliminatedPlayers.includes(playerIndex);
+		if (wasEliminated) {
+			// Un-eliminate
+			this.eliminatedPlayers = this.eliminatedPlayers.filter(p => p !== playerIndex);
+			btn.thisElem.classList.remove('eliminated');
+			btn.setValue('Player ' + playerNum);
+		} else {
+			// Eliminate
+			this.eliminatedPlayers.push(playerIndex);
+			btn.thisElem.classList.add('eliminated');
+			btn.setValue('Player ' + playerNum + ' (Eliminated)');
+		}
+
+		// Check win condition after each elimination
+		this.checkWinCondition();
+	}
+
+	checkWinCondition() {
+		if (!this.gameStarted) return;
+
+		// Count remaining traitors
+		let remainingTraitors = 0;
+		for (let i = 0; i < this.playerRoles.length; i++) {
+			if (this.playerRoles[i] === 'TRAITOR' && !this.eliminatedPlayers.includes(i)) {
+				remainingTraitors++;
+			}
+		}
+
+		// If all traitors eliminated, innocents win - end game
+		if (remainingTraitors === 0) {
+			this.owner.triggerAction(TriggerAction.STOP);
+		}
+	}
+
 	onInitPlay() {
+		// Clean up any existing UI elements
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Reset state
+		this.playerRoles = [];
+		this.revealingPlayer = null;
+		this.eliminatedPlayers = [];
+		this.gameStarted = false;
+
+		// Assign roles and create UI
 		this.assignRoles();
 		this.createComponents();
+
+		// Initialize components (creates DOM elements)
 		super.onInitPlay();
+
+		// Hide role reveal initially (must be after super.onInitPlay() so DOM exists)
+		if (this.gameUI.roleReveal && this.gameUI.roleReveal.containerElem) {
+			this.gameUI.roleReveal.containerElem.hide();
+		}
 	}
 
 	onPlay() {
-		// TTT doesn't need timer-based gameplay, just role viewing
+		// Resume from pause - nothing special needed
+	}
+
+	onGameStart() {
+		// Called when countdown ends and game actually starts
+		this.gameStarted = true;
+
+		// Update instructions for elimination mode
+		if (this.gameUI.instructions) {
+			this.gameUI.instructions.setValue('Moderator: Click a player button to mark them as eliminated.');
+		}
+
+		// Hide role reveal if showing
+		this.hideRole();
 	}
 
 	onPause() {
@@ -3718,6 +3808,121 @@ class gm3T extends gtModule {
 	onStop() {
 		this.hideRole();
 		super.onStop();
+
+		// Show results screen
+		if (this.gameStarted) {
+			this.showResultsScreen();
+		}
+	}
+
+	showResultsScreen() {
+		// Count remaining traitors
+		let remainingTraitors = 0;
+		let totalTraitors = 0;
+		for (let i = 0; i < this.playerRoles.length; i++) {
+			if (this.playerRoles[i] === 'TRAITOR') {
+				totalTraitors++;
+				if (!this.eliminatedPlayers.includes(i)) {
+					remainingTraitors++;
+				}
+			}
+		}
+
+		// Determine winner
+		const innocentsWin = remainingTraitors === 0;
+		const winnerText = innocentsWin ? 'Innocents Win!' : 'Traitors Win!';
+
+		// Clear existing UI
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Create results screen
+		this.gameUI.resultsHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'results_header_container',
+				selfID: 'results_header',
+				displayName: 'Results',
+				value: 'GAME OVER',
+				tag: 'h1',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.winnerDisplay = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'winner_display_container',
+				selfID: 'winner_display',
+				displayName: 'Winner',
+				value: winnerText,
+				tag: 'h2',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		this.gameUI.traitorStatus = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'traitor_status_container',
+				selfID: 'traitor_status',
+				displayName: 'Traitor Status',
+				value: remainingTraitors + ' of ' + totalTraitors + ' traitors remaining',
+				tag: 'h3',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		// Show all player roles
+		this.gameUI.rolesHeader = new gtUIBinding(
+			this,
+			UIValueSource.INNERTEXT,
+			{
+				containerID: 'roles_header_container',
+				selfID: 'roles_header',
+				displayName: 'Player Roles',
+				value: 'Player Roles:',
+				tag: 'h3',
+			},
+			UIBindingTypeTemplate.SIMPLE,
+			ValidationFunction.NONE,
+			'game_ui',
+		);
+
+		// List each player with their role
+		for (let i = 0; i < this.playerRoles.length; i++) {
+			const playerNum = i + 1;
+			const role = this.playerRoles[i];
+			const eliminated = this.eliminatedPlayers.includes(i) ? ' (Eliminated)' : '';
+
+			this.gameUI['player_role_' + playerNum] = new gtUIBinding(
+				this,
+				UIValueSource.INNERTEXT,
+				{
+					containerID: 'player_role_container_' + playerNum,
+					selfID: 'player_role_' + playerNum,
+					displayName: 'Player ' + playerNum,
+					value: 'Player ' + playerNum + ': ' + role + eliminated,
+					tag: 'p',
+				},
+				UIBindingTypeTemplate.SIMPLE,
+				ValidationFunction.NONE,
+				'game_ui',
+			);
+		}
 	}
 
 	remove() {
