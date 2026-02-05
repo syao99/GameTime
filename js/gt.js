@@ -917,6 +917,7 @@ class gtGameManager {
 		this.owner = owner;
 		$id('btn_back_from_game').addEventListener('click', () => this.backFromGame());
 		$id('btn_stop').addEventListener('click', () => this.stop());
+		$id('btn_reset').addEventListener('click', () => this.reset());
 		$id('btn_start').addEventListener('click', () => this.play());
 		$id('btn_resume').addEventListener('click', () => this.play());
 		$id('btn_pause').addEventListener('click', () => this.pause());
@@ -928,7 +929,9 @@ class gtGameManager {
 		this.gametypeSpecific.config = preset.gametypeSpecific;
 	}
 	getConfig() { return this.owner.configManager.getCompleteConfig; }
-	gameState = GameState.STOPPED;/* 
+	gameState = GameState.STOPPED;
+	gameEnded = false; // Track if game has ended (vs never started)
+	/*
 	playPause() {
 		if (this.gameState != GameState.PLAYING) {
 			this.play();
@@ -952,7 +955,13 @@ class gtGameManager {
 			break;
 			case GameState.STOPPED:
 				$id('btn_back_from_game').classList.remove('hide');
-				$id('btn_start').classList.remove('hide');
+				if (this.gameEnded) {
+					// Game ended - show Reset button instead of Start
+					$id('btn_reset').classList.remove('hide');
+				} else {
+					// Pre-game - show Start button
+					$id('btn_start').classList.remove('hide');
+				}
 			break;
 		}
 	}
@@ -968,6 +977,7 @@ class gtGameManager {
 			this.initPlay();
 		}
 		this.gameState = GameState.PLAYING;
+		this.gameEnded = false; // Starting a new game
 		this.updatePlayBtns();
 		this.universal.onPlay();
 		this.gametypeSpecific.onPlay();
@@ -979,12 +989,28 @@ class gtGameManager {
 		this.gametypeSpecific.onPause();
 	}
 	stop() {
+		// Mark game as ended if stopping from an active game
+		if (this.gameState === GameState.PLAYING || this.gameState === GameState.PAUSED) {
+			this.gameEnded = true;
+		}
 		this.gameState = GameState.STOPPED;
 		this.updatePlayBtns();
 		this.universal.onStop();
 		this.gametypeSpecific.onStop();
 	}
+	reset() {
+		// Reset to pre-game state (as if coming fresh from config)
+		console.log('🔄 Resetting game to pre-game state');
+		this.gameEnded = false;
+		// Call onReset on game modes (for 3T to shuffle new roles)
+		if (typeof this.gametypeSpecific.onReset === 'function') {
+			this.gametypeSpecific.onReset();
+		}
+		// Re-initialize to pre-game state
+		this.initPlay();
+	}
 	backFromGame() {
+		this.gameEnded = false; // Reset when going back to config
 		this.stop();
 		this.universal.remove();
 		this.gametypeSpecific.remove();
@@ -3789,6 +3815,13 @@ class gm3T extends gtModule {
 
 		// Hide role reveal if showing
 		this.hideRole();
+	}
+
+	onReset() {
+		// Called when Reset button is clicked from game over screen
+		// Reset the session flag so fresh roles will be assigned
+		console.log('🎲 3T: Resetting for new game - will shuffle fresh roles');
+		this.rolesAssignedForSession = false;
 	}
 
 	onPause() {
