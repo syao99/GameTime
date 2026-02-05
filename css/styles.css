@@ -199,6 +199,259 @@ button:disabled:hover, button.disabled:hover {
 	border: solid 1px var(--color-elem2);
 }
 
+/* Main layout - centered game-like structure */
+body {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	margin: 0;
+	padding: 0;
+}
+
+main {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	padding: 1rem;
+	max-width: 1200px;
+	margin: 0 auto;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+main > h1, main > h3 {
+	text-align: center;
+	margin: 1rem 0;
+	font-size: clamp(1.5rem, 5vw, 3rem);
+}
+
+/* Game sections styling */
+main > section {
+	width: 100%;
+	max-width: 800px;
+	margin: 0.5rem 0;
+	padding: 1rem;
+	background: rgba(7, 34, 55, 0.3);
+	border-radius: 8px;
+}
+
+#game_controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	justify-content: center;
+	align-items: center;
+	padding: 1rem;
+}
+
+#game_controls button {
+	flex: 1 1 auto;
+	min-width: 120px;
+	font-size: clamp(0.9rem, 2.5vw, 1rem);
+	padding: 0.75rem 1rem;
+	white-space: nowrap;
+}
+
+#setup_controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	justify-content: center;
+	margin: 1rem 0;
+}
+
+#setup_controls button {
+	flex: 1 1 auto;
+	min-width: 100px;
+}
+
+/* Game UI section - centered content */
+#game_ui {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1rem;
+	width: 100%;
+}
+
+#game_ui > div {
+	width: 100%;
+	max-width: 600px;
+	text-align: center;
+}
+
+/* Preset buttons */
+#game_presets {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	width: 100%;
+	max-width: 500px;
+	margin: 1rem auto;
+}
+
+#game_presets button {
+	width: 100%;
+	padding: 1rem;
+	font-size: 1.1rem;
+}
+
+/* Config sections */
+#gamemode_universal,
+#gamemode_typespecific {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.line-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.5rem;
+	background: rgba(0, 0, 0, 0.2);
+	border-radius: 4px;
+}
+
+.line-item h4 {
+	flex: 1;
+	text-align: left;
+}
+
+.line-item input,
+.line-item select,
+.line-item ul {
+	flex: 0 1 auto;
+}
+
+/* 3T Player buttons */
+#players_container {
+	width: 100%;
+}
+
+#players_container button {
+	margin: 0.25rem;
+	min-width: 80px;
+	padding: 1rem 1.5rem;
+	font-size: 1.1rem;
+}
+
+/* Role reveal - full screen overlay */
+#role_reveal_container {
+	width: 100%;
+	padding: 3rem 1rem;
+	margin: 2rem 0;
+}
+
+#role_reveal {
+	font-size: clamp(2rem, 10vw, 5rem);
+	font-weight: bold;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	text-shadow: 0 0 20px rgba(211, 225, 235, 0.5);
+}
+
+/* Footer */
+footer {
+	text-align: center;
+	padding: 1rem;
+	font-size: 0.9rem;
+	opacity: 0.7;
+	background: rgba(7, 34, 55, 0.3);
+}
+
+footer p {
+	margin: 0.25rem 0;
+}
+
+/* Team color classes */
+.team-red, .btn-team-red {
+	--team-color: #ff4444;
+	border-left: 4px solid var(--team-color);
+}
+
+.team-blue, .btn-team-blue {
+	--team-color: #4444ff;
+	border-left: 4px solid var(--team-color);
+}
+
+.team-green, .btn-team-green {
+	--team-color: #44ff44;
+	border-left: 4px solid var(--team-color);
+}
+
+.team-yellow, .btn-team-yellow {
+	--team-color: #ffff44;
+	border-left: 4px solid var(--team-color);
+}
+
+.eliminated {
+	opacity: 0.5;
+	text-decoration: line-through;
+}
+
+/* Landscape orientation optimizations */
+@media (orientation: landscape) and (min-width: 768px) {
+	#game_controls {
+		max-width: 900px;
+	}
+
+	#game_ui {
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: center;
+	}
+
+	#game_ui > div {
+		flex: 1 1 45%;
+		min-width: 300px;
+	}
+
+	#players_container button {
+		min-width: 100px;
+	}
+}
+
+/* Portrait orientation optimizations */
+@media (orientation: portrait) {
+	main > h1 {
+		font-size: clamp(1.8rem, 6vw, 2.5rem);
+	}
+
+	#game_controls button {
+		min-width: 100px;
+		font-size: 0.9rem;
+	}
+
+	#players_container button {
+		width: calc(50% - 0.5rem);
+		display: inline-block;
+	}
+}
+
+/* Small screens */
+@media (max-width: 480px) {
+	main {
+		padding: 0.5rem;
+	}
+
+	main > section {
+		padding: 0.75rem;
+	}
+
+	button {
+		padding: 0.5rem 0.75rem;
+		font-size: 0.85rem;
+	}
+
+	#game_controls button {
+		min-width: 90px;
+	}
+}
+
 @-webkit-keyframes spin {
 	from {
 		-webkit-transform: rotate(0deg);
