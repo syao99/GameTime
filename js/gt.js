@@ -1631,6 +1631,9 @@ class gmTDM extends gtModule {
 			this.teamRespawns[team] = 0;
 		}
 
+		// Initialize components (creates uiBinding and timer)
+		super.onInitPlay();
+
 		// Set respawn timer duration
 		const intervalArr = this.configUI.respawnInterval.getValue();
 		const intervalSecs = secondsFromFormattedTime(intervalArr);
@@ -1639,8 +1642,6 @@ class gmTDM extends gtModule {
 		// Initial display
 		const formatted = formatStringFromTimeArray(formatTimeFromSecs(intervalSecs, 2));
 		this.components.respawnTimer.updateValue(formatted);
-
-		super.onInitPlay();
 	}
 
 	onPlay() {
@@ -2016,6 +2017,9 @@ class gmKOTH extends gtModule {
 			this.captureProgress = 0;
 		}
 
+		// Initialize components (creates uiBinding and timer)
+		super.onInitPlay();
+
 		this.updatePointStatus();
 		this.updateCaptureDisplay();
 		this.updateScoreDisplays();
@@ -2026,8 +2030,6 @@ class gmKOTH extends gtModule {
 				this.components.ownershipTimer.uiBinding.containerElem.hide();
 			}
 		}
-
-		super.onInitPlay();
 	}
 
 	onPlay() {
@@ -2515,6 +2517,9 @@ class gmDisarm extends gtModule {
 		this.attackerScore = 0;
 		this.defenderScore = 0;
 
+		// Initialize components (creates uiBinding and timer)
+		super.onInitPlay();
+
 		this.updateDeviceStatus();
 		this.updateProgressDisplay();
 		this.updateScoreDisplays();
@@ -2525,8 +2530,6 @@ class gmDisarm extends gtModule {
 				this.components.detonationTimer.uiBinding.containerElem.hide();
 			}
 		}
-
-		super.onInitPlay();
 	}
 
 	onPlay() {
