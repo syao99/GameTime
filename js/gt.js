@@ -3588,7 +3588,7 @@ class gm3T extends gtModule {
 				containerID: 'role_reveal_container',
 				selfID: 'role_reveal',
 				displayName: 'Your Role',
-				value: '',
+				value: '\u00A0', // Unicode non-breaking space to maintain line height
 				tag: 'h1',
 			},
 			UIBindingTypeTemplate.SIMPLE,
@@ -3672,23 +3672,8 @@ class gm3T extends gtModule {
 
 		console.log('🎭 SHOWING ROLE:', roleText, 'for Player', playerIndex + 1);
 
+		// Just set the value - element is always visible (no hide class)
 		this.gameUI.roleReveal.setValue(roleText);
-		if (this.gameUI.roleReveal && this.gameUI.roleReveal.containerElem) {
-			this.gameUI.roleReveal.containerElem.show();
-
-			// Debug: Check CSS visibility
-			const elem = this.gameUI.roleReveal.containerElem;
-			const computed = window.getComputedStyle(elem);
-			console.log('📊 CSS Check - display:', computed.display, '| visibility:', computed.visibility, '| opacity:', computed.opacity, '| has .hide?', elem.classList.contains('hide'));
-		}
-
-		// Hide other UI elements while revealing
-		if (this.gameUI.instructions && this.gameUI.instructions.containerElem) {
-			this.gameUI.instructions.containerElem.hide();
-		}
-		if (this.gameUI.playersContainer && this.gameUI.playersContainer.containerElem) {
-			this.gameUI.playersContainer.containerElem.hide();
-		}
 	}
 
 	hideRole() {
@@ -3698,19 +3683,8 @@ class gm3T extends gtModule {
 		console.log('👻 HIDING ROLE for Player', this.revealingPlayer + 1);
 
 		this.revealingPlayer = null;
-		this.gameUI.roleReveal.setValue('');
-
-		if (this.gameUI.roleReveal && this.gameUI.roleReveal.containerElem) {
-			this.gameUI.roleReveal.containerElem.hide();
-		}
-
-		// Show UI elements again
-		if (this.gameUI.instructions && this.gameUI.instructions.containerElem) {
-			this.gameUI.instructions.containerElem.show();
-		}
-		if (this.gameUI.playersContainer && this.gameUI.playersContainer.containerElem) {
-			this.gameUI.playersContainer.containerElem.show();
-		}
+		// Just set to Unicode non-breaking space - element stays visible (no hide class) to maintain layout
+		this.gameUI.roleReveal.setValue('\u00A0');
 	}
 
 	toggleElimination(playerIndex) {
@@ -3778,10 +3752,7 @@ class gm3T extends gtModule {
 		// Initialize components (creates DOM elements)
 		super.onInitPlay();
 
-		// Hide role reveal initially (must be after super.onInitPlay() so DOM exists)
-		if (this.gameUI.roleReveal && this.gameUI.roleReveal.containerElem) {
-			this.gameUI.roleReveal.containerElem.hide();
-		}
+		// Role reveal starts with &nbsp; value, no hide class needed
 	}
 
 	onPlay() {

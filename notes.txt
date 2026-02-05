@@ -23,3 +23,7 @@ remaining tasks for 3T game mode:
 - after the game starts, the app is intended to be used by a moderator, if used. moderator should tap the corresponding player button to mark them as eliminated from the current session.
 - at the end of the game (whether from stop button or elapsed game timer), clear the player buttons and reveal the game status on who won (win condition: whether all traitors were eliminated, otherwise innocents win)
 
+UI cleanup:
+status bar like tgmpe
+action button position below bar like tgmpe
+expose audio params to add and preload custom mp3 files
