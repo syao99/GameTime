@@ -936,6 +936,10 @@ class gtGameManager {
 		this.gametypeSpecific.onInitPlay();
 	}
 	play() {
+		// If starting from stopped state, need to re-initialize first
+		if (this.gameState === GameState.STOPPED) {
+			this.initPlay();
+		}
 		this.gameState = GameState.PLAYING;
 		this.updatePlayBtns();
 		this.universal.onPlay();
@@ -1312,9 +1316,29 @@ class gmUniversal extends gtModule {
 			this.components.globalTimer.uiBinding.containerElem.show();
 		}
 		this.components.globalTimer.play();
+		// Notify game mode that game has started
+		if (this.owner.gametypeSpecific && typeof this.owner.gametypeSpecific.onGameStart === 'function') {
+			this.owner.gametypeSpecific.onGameStart();
+		}
 	}
 
 	onInitPlay() {
+		// Clean up any existing UI elements
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Clean up existing components
+		for (const key in this.components) {
+			if (this.components[key] && typeof this.components[key].remove === 'function') {
+				this.components[key].remove();
+			}
+		}
+		this.components = {};
+
 		// Create dynamic components
 		this.createComponents();
 
@@ -1774,6 +1798,22 @@ class gmTDM extends gtModule {
 	}
 
 	onInitPlay() {
+		// Clean up any existing UI elements (e.g., from results screen)
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Clean up existing components
+		for (const key in this.components) {
+			if (this.components[key] && typeof this.components[key].remove === 'function') {
+				this.components[key].remove();
+			}
+		}
+		this.components = {};
+
 		this.createComponents();
 
 		const activeTeams = this.owner.getActiveTeams();
@@ -1807,10 +1847,17 @@ class gmTDM extends gtModule {
 	}
 
 	onPlay() {
-		// Start respawn timer if game has started
+		// Only start timer/enable buttons if game has already started (resuming from pause)
 		if (this.owner.universal.gameStarted && !this.gameEnded) {
 			super.onPlay();
-			// Enable buttons when game starts
+			this.setButtonsEnabled(true);
+		}
+	}
+
+	onGameStart() {
+		// Called when game actually starts (after countdown)
+		if (!this.gameEnded) {
+			super.onPlay();  // Start the respawn timer
 			this.setButtonsEnabled(true);
 		}
 	}
@@ -2315,6 +2362,28 @@ class gmKOTH extends gtModule {
 	}
 
 	onInitPlay() {
+		// Clean up any existing UI elements (e.g., from results screen)
+		for (const key in this.gameUI) {
+			if (this.gameUI[key] && typeof this.gameUI[key].remove === 'function') {
+				this.gameUI[key].remove();
+			}
+		}
+		this.gameUI = {};
+
+		// Clean up existing components
+		for (const key in this.components) {
+			if (this.components[key] && typeof this.components[key].remove === 'function') {
+				this.components[key].remove();
+			}
+		}
+		this.components = {};
+
+		// Clear any existing decay interval
+		if (this.decayInterval) {
+			clearInterval(this.decayInterval);
+			this.decayInterval = null;
+		}
+
 		this.createComponents();
 
 		const usableTeams = this.configUI.usableByTeams.getValue();
@@ -2361,9 +2430,22 @@ class gmKOTH extends gtModule {
 	}
 
 	onPlay() {
+		// Only enable if game has already started (resuming from pause)
 		if (this.owner.universal.gameStarted && !this.gameEnded) {
 			super.onPlay();
-			// Enable buttons when game starts
+			this.setButtonsEnabled(true);
+			this.updateButtonStates();
+			// Resume the decay/capture tick interval
+			if (!this.decayInterval) {
+				this.decayInterval = setInterval(() => this.processTick(), 100);
+			}
+		}
+	}
+
+	onGameStart() {
+		// Called when game actually starts (after countdown)
+		if (!this.gameEnded) {
+			super.onPlay();
 			this.setButtonsEnabled(true);
 			this.updateButtonStates();
 			// Start the decay/capture tick interval
