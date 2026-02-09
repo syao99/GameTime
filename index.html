@@ -19,109 +19,55 @@
 	<script defer type="text/javascript" src="js/gt.js"></script>
 </head>
 <body>
-	<div id="default_host_id">
-		<div id="pre-test"></div>
-	</div>
+	<div id="default_host_id"></div>
 
 <main id="load">
-	<h3>Game Selection</h3>
-	<button id="btn_new_preset"><i class="fa fa-plus"></i> Create New Preset</button>
-	<button id="btn_paste_preset"><i class="fa fa-paste"></i> Paste Preset</button>
-	<button id="btn_delall"><i class="fa fa-bomb"></i>Delete All</button>
-	<div class="button_group" id="game_presets"></div>
+	<div class="load-brand">
+		<h3><i class="fa fa-crosshairs"></i> GameTime</h3>
+		<p>Game Timer & Objective System</p>
+	</div>
+	<div class="load-actions">
+		<button id="btn_new_preset"><i class="fa fa-plus"></i> New Game</button>
+		<button id="btn_paste_preset"><i class="fa fa-paste"></i> Paste Game</button>
+		<button id="btn_delall" class="btn-danger"><i class="fa fa-bomb"></i> Delete All</button>
+	</div>
+	<div class="load-presets" id="game_presets"></div>
+	<div class="load-footer">
+		<p>GameTime by <a href="https://inputeatercreations.com">Input Eater Creations</a></p>
+		<p>Built with Javascript, <a href="https://fontawesome.com/">Font Awesome</a>, & <a href="https://syao99.github.io/webbits/">Webbits</a></p>
+	</div>
 </main>
 
 <main id="config">
-	<h1>Game Setup</h1>
 	<section id="setup_controls">
-		<button id="btn_back_from_config"><i class="fa fa-chevron-left"></i>Back</button>
-		<button id="btn_copy_preset"><i class="fa fa-copy"></i>Copy</button>
-		<button id="btn_del_preset"><i class="fa fa-trash"></i>Delete</button>
-		<!-- <button id="btn_save_preset"><i class="fa fa-save"></i>Save</button> -->
-		<button id="btn_play"><i class="fa fa-play"></i>Play</button>
-		<!-- <div id="confirm_dialog">
-			<p>Are You Sure?</p>
-			<button class="confirm-btn"><i class="fa fa-close"></i></button>
-			<button class="cancel-btn"><i class="fa fa-check"></i></button>
-		</div> -->
+		<button id="btn_back_from_config"><i class="fa fa-chevron-left"></i> Back</button>
+		<button id="btn_copy_preset"><i class="fa fa-copy"></i> Copy</button>
+		<button id="btn_del_preset"><i class="fa fa-trash"></i> Delete</button>
+		<button id="btn_play"><i class="fa fa-play"></i> Play</button>
 	</section>
-	<h4>Game Options</h4>
-	<section id="gamemode_universal">
-		<!-- <label class="line-item">Game Name <input type="text" id="game_name" value="NewGame" /></label>
-		<label class="line-item">Game Type <select id="game_type"><option>Timer Only</option><option>Team Deathmatch</option><option>King of the Hill / Outpost Capture</option><option>Disarm</option><option>Trouble in Traitor Town</option></select></label>
-		<label class="line-item">Countdown <input type="number" id="countdown_mins" min="00" max="59" value="00" step="01" />&nbsp;:&nbsp;<input type="number" id="countdown_secs" min="0" max="59" value="05" step="1" />s</label>
-		<label class="line-item">Time Limit <input type="number" id="timelimit_mins" min="00" max="59" value="10" />m&nbsp;:&nbsp;<input type="number" id="timelimit_secs" min="0" max="59" value="00" />s</label>
-		<label class="line-item">Score Limit <input type="number" id="scorelimit" min="0" max="10000" value="100" />pts</label>
-		<label class="line-item wb wb-switch">Red Team <input type="checkbox" id="scorelimit" value="red" /></label> -->
-	</section>
-	<section id="gamemode_typespecific">
-	</section>
-	<!-- <section id="gamemode_hillpost">
-		<h4>King of the Hill / Outpost</h4>
-		<label class="line-item">Captured Time Limit <input type="number" id="hp_capd_time_limit_mins" min="0" max="59" value="10" />m&nbsp;:&nbsp;<input type="number" id="capd_time_limit_secs" min="0" max="59" value="00" />s</label>
-		<label class="line-item">Time To Capture <input type="number" id="hp_time_to_cap" min="0" max="59" value="00" step="01" />s</label>
-		<label class="line-item">Usable By Teams <select id="hp_usable_by_teams" name=""><option value="both">Both</option><option value="red">Red Only</option><option value="blue">Blue Only</option></select></label>
-		<label class="line-item">Starting Team <select id="hp_starting_team" name=""><option value="both">None</option><option value="red">Red</option><option value="blue">Blue</option></select></label>
-		<label class="line-item wb wb-switch">Can Only Capture Once <input type="checkbox" id="hp_cap_only_once" /></label>
-		<label class="line-item wb wb-switch">Neutralize Before Capture <input type="checkbox" id="hp_neutralize_before_cap" checked /></label>
-		<label class="line-item">Reward For Capture <input type="number" id="hp_reward_cap" min="0" value="10" />pts</label>
-		<label class="line-item">Reward For Ownership Per Second <input type="number" id="hp_reward_own" min="0" value="1" />pts/s</label>
-		<label class="line-item wb wb-switch">Allow Spawning <input type="checkbox" id="hp_allow_spawning" checked /></label>
-		<label class="line-item">Cost To Spawn <input type="number" id="hp_spawn_cost" min="0" value="1" />pts</label>
-	</section>
-	<section id="gamemode_disarm">
-		<h4>Disarm</h4>
-		<label class="line-item">Time To Arm <input type="number" id="da_time_arm" min="0" value="5" />s</label>
-		<label class="line-item">Time To Disarm <input type="number" id="da_time_disarm" min="0" value="10" />s</label>
-		<label class="line-item">Points For Arming <input type="number" id="da_pts_arm" min="0" value="50" />pts</label>
-		<label class="line-item">Points For Disarming <input type="number" id="da_pts_disarm" min="0" value="100" />pts</label>
-		<label class="line-item">Points For Demolition <input type="number" id="da_pts_demo" min="0" value="50" />pts</label>
-		<label class="line-item wb wb-switch">Arming Overrides Game Timer <input type="checkbox" id="da_override_gametimer" checked /></label>
-	</section>
-	<section id="gamemode_3t">
-		<h4>Trouble in Traitor Town</h4>
-		<label class="line-item">Player Count Total <input type="number" id="3t_playercount" min="0" value="10" />players</label>
-		<label class="line-item">Traitor Count <input type="number" id="3t_traitorcount" min="0" value="3" /></label>
-		<label class="line-item">Sheriff Count <input type="number" id="3t_sheriffcount" min="0" value="1" /></label>
-	</section> -->
+	<div class="config-scroll">
+		<h1>Game Setup</h1>
+		<section id="gamemode_universal">
+		</section>
+		<section id="gamemode_typespecific">
+		</section>
+	</div>
 </main>
 
 <main id="game">
 	<h1>{{ gameMode }}</h1>
 	<section id="game_controls">
 		<button id="btn_back_from_game" class="hideable"><i class="fa fa-chevron-left"></i> Back</button>
-		<button id="btn_stop" class="hideable"><i class="fa fa-stop"></i> Stop Game</button>
+		<button id="btn_stop" class="hideable"><i class="fa fa-stop"></i> Stop</button>
 		<button id="btn_reset" class="hideable"><i class="fa fa-refresh"></i> Reset</button>
-		<button id="btn_start" class="hideable"><i class="fa fa-play"></i> Start Game</button>
-		<button id="btn_resume" class="hideable"><i class="fa fa-play"></i> Resume Game</button>
-		<button id="btn_pause" class="hideable"><i class="fa fa-pause"></i> Pause Game</button>
-		<button id="btn_audio"><i class="fa fa-volume-up"></i> Sound Enabled</button>
+		<button id="btn_start" class="hideable"><i class="fa fa-play"></i> Start</button>
+		<button id="btn_resume" class="hideable"><i class="fa fa-play"></i> Resume</button>
+		<button id="btn_pause" class="hideable"><i class="fa fa-pause"></i> Pause</button>
+		<button id="btn_audio"><i class="fa fa-volume-up"></i> Sound</button>
 	</section>
 	<section id="game_ui">
-		<!-- Dynamic game UI elements inserted here by JS -->
 	</section>
-	<!-- Static gameplay sections - kept for reference, using dynamic DOM instead
-	<div id="gameplay_universal">
-		<div id="status"></div>
-	</div>
-	<div id="gameplay_deathmatch">
-		<div id="dm_score"></div>
-	</div>
-	<div id="gameplay_hillpost">
-		<div id="hp_score"></div>
-	</div>
-	<div id="gameplay_disarm">
-		<div id="da_score"></div>
-	</div>
-	<div id="gameplay_3t">
-		<div id="3t_role"></div>
-	</div>
-	-->
 </main>
 
-<footer>
-	<p>GameTime by <a href ="https://inputeatercreations.com">Input Eater Creations</a></p>
-	<p>Built with Javascript, <a href ="https://fontawesome.com/">Font Awesome</a>, & <a href ="https://syao99.github.io/webbits/">Webbits</a></p>
-</footer>
-
 </body>
+</html>
