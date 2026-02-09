@@ -520,6 +520,12 @@ main {
 	z-index: 1;
 }
 
+/* Team-colored progress bars */
+.prog-bar.team-red { background: rgba(255, 68, 68, 0.35); }
+.prog-bar.team-blue { background: rgba(68, 136, 255, 0.35); }
+.prog-bar.team-green { background: rgba(68, 221, 68, 0.35); }
+.prog-bar.team-yellow { background: rgba(255, 221, 68, 0.35); }
+
 /* ========================================
    Team Colors
    ======================================== */
@@ -532,7 +538,7 @@ main {
 .btn-team-blue,
 .btn-team-green,
 .btn-team-yellow {
-	border-left: 4px solid var(--team-color);
+	border: 3px solid var(--team-color);
 }
 
 .team-red input[type="checkbox"],

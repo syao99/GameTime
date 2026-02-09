@@ -949,6 +949,17 @@ class gtGameManager {
 		$id('btn_start').addEventListener('click', () => this.play());
 		$id('btn_resume').addEventListener('click', () => this.play());
 		$id('btn_pause').addEventListener('click', () => this.pause());
+		$id('btn_audio').addEventListener('click', () => this.toggleAudio());
+	}
+	audioMuted = false;
+	toggleAudio() {
+		this.audioMuted = !this.audioMuted;
+		const btn = $id('btn_audio');
+		if (this.audioMuted) {
+			btn.innerHTML = '<i class="fa fa-volume-off"></i> Muted';
+		} else {
+			btn.innerHTML = '<i class="fa fa-volume-up"></i> Sound';
+		}
 	}
 	universal = new gmUniversal(this);
 	gametypeSpecific = new gtModule(this);
@@ -1688,6 +1699,9 @@ class gmTDM extends gtModule {
 				'team_section_' + teamLower,
 				() => self.requestRespawn(team),
 			);
+			if (this.gameUI['respawn_btn_' + teamLower].thisElem) {
+				this.gameUI['respawn_btn_' + teamLower].thisElem.classList.add('btn-team-' + teamLower);
+			}
 		}
 	}
 
@@ -2075,21 +2089,18 @@ class gmKOTH extends gtModule {
 		const self = this;
 		const usableTeams = this.configUI.usableByTeams.getValue();
 
-		// Unified point status display (shows Neutral, XX% (Team), XX% (Neutralizing...), Owned by Team)
-		this.gameUI.pointStatus = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: 'point_status_container',
-				selfID: 'point_status',
-				displayName: 'Point Status',
-				value: 'Neutral',
-				tag: 'h2',
-			},
-			UIBindingTypeTemplate.SIMPLE,
-			ValidationFunction.NONE,
-			'game_ui',
-		);
+		// Unified point status display with progress bar
+		const pointStatusHost = document.createElement('div');
+		pointStatusHost.id = 'point_status_container';
+		$id('game_ui').appendChild(pointStatusHost);
+		pointStatusHost.innerHTML = `<div class='prog-meter'><div id='point_status_bar' class='prog-bar'></div><div id='point_status' class='status'>Neutral</div></div>`;
+		this.gameUI.pointStatus = {
+			setValue: (text) => { const el = $id('point_status'); if (el) el.innerText = text; },
+			remove: () => { if (pointStatusHost.parentNode) pointStatusHost.remove(); },
+			thisElem: $id('point_status'),
+		};
+		this.gameUI._pointStatusBar = $id('point_status_bar');
+		this.gameUI._pointStatusContainer = pointStatusHost;
 
 		// Ownership timer (awards points per second)
 		this.components.ownershipTimer = new gtComponent(
@@ -2154,6 +2165,7 @@ class gmKOTH extends gtModule {
 			// Set up hold-to-capture behavior
 			const btn = this.gameUI['cap_btn_' + teamLower].thisElem;
 			if (btn) {
+				btn.classList.add('btn-team-' + teamLower);
 				btn.addEventListener('mousedown', () => self.startCapture(team));
 				btn.addEventListener('mouseup', () => self.stopCapture(team));
 				btn.addEventListener('mouseleave', () => self.stopCapture(team));
@@ -2273,6 +2285,20 @@ class gmKOTH extends gtModule {
 		if (!this.gameUI.pointStatus) return;
 
 		const progressRounded = Math.round(this.progress);
+		const bar = this.gameUI._pointStatusBar;
+
+		// Update bar width
+		if (bar) {
+			bar.style.width = progressRounded + '%';
+
+			// Update bar team color
+			bar.className = 'prog-bar';
+			if (this.owningTeam) {
+				bar.classList.add('team-' + this.owningTeam.toLowerCase());
+			} else if (this.capturingTeam) {
+				bar.classList.add('team-' + this.capturingTeam.toLowerCase());
+			}
+		}
 
 		if (this.owningTeam) {
 			// Check if fully owned (100%) OR if owner is pressing their own button (no neutralization)
@@ -2754,21 +2780,18 @@ class gmDisarm extends gtModule {
 			'game_ui',
 		);
 
-		// Progress display (arming/disarming)
-		this.gameUI.actionProgress = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: 'action_progress_container',
-				selfID: 'action_progress',
-				displayName: 'Progress',
-				value: '',
-				tag: 'div',
-			},
-			UIBindingTypeTemplate.SIMPLE,
-			ValidationFunction.NONE,
-			'game_ui',
-		);
+		// Progress display with progress bar (arming/disarming)
+		const progressHost = document.createElement('div');
+		progressHost.id = 'action_progress_container';
+		$id('game_ui').appendChild(progressHost);
+		progressHost.innerHTML = `<div class='prog-meter'><div id='action_progress_bar' class='prog-bar'></div><div id='action_progress' class='status'></div></div>`;
+		this.gameUI.actionProgress = {
+			setValue: (text) => { const el = $id('action_progress'); if (el) el.innerText = text; },
+			remove: () => { if (progressHost.parentNode) progressHost.remove(); },
+			thisElem: $id('action_progress'),
+		};
+		this.gameUI._progressBar = $id('action_progress_bar');
+		this.gameUI._progressContainer = progressHost;
 
 		// Detonation timer component
 		this.components.detonationTimer = new gtComponent(
@@ -2846,6 +2869,7 @@ class gmDisarm extends gtModule {
 
 			const armBtn = this.gameUI['arm_btn_' + teamLower].thisElem;
 			if (armBtn) {
+				armBtn.classList.add('btn-team-' + teamLower);
 				armBtn.addEventListener('mousedown', () => self.startArm(team));
 				armBtn.addEventListener('mouseup', () => self.stopArm());
 				armBtn.addEventListener('mouseleave', () => self.stopArm());
@@ -3127,6 +3151,7 @@ class gmDisarm extends gtModule {
 
 	playTickSound() {
 		if (!this.audioContext) return;
+		if (this.owner.audioMuted) return;
 
 		// Resume context if suspended (browser autoplay policy)
 		if (this.audioContext.state === 'suspended') {
@@ -3160,13 +3185,27 @@ class gmDisarm extends gtModule {
 	}
 
 	updateProgressDisplay() {
+		const bar = this.gameUI._progressBar;
+
 		// Prioritize disarm progress, hide "Arming: 100%" when fully armed
 		if (this.disarmProgress > 0) {
-			this.gameUI.actionProgress.setValue('Disarming: ' + Math.round(this.disarmProgress) + '%');
+			const pct = Math.round(this.disarmProgress);
+			this.gameUI.actionProgress.setValue('Disarming: ' + pct + '%');
+			if (bar) {
+				bar.style.width = pct + '%';
+				bar.className = 'prog-bar';
+			}
 		} else if (this.armProgress > 0 && this.armProgress < 100) {
-			this.gameUI.actionProgress.setValue('Arming: ' + Math.round(this.armProgress) + '%');
+			const pct = Math.round(this.armProgress);
+			this.gameUI.actionProgress.setValue('Arming: ' + pct + '%');
+			if (bar) {
+				bar.style.width = pct + '%';
+				bar.className = 'prog-bar';
+				if (this.armingTeam) bar.classList.add('team-' + this.armingTeam.toLowerCase());
+			}
 		} else {
 			this.gameUI.actionProgress.setValue('');
+			if (bar) bar.style.width = '0%';
 		}
 	}
 
