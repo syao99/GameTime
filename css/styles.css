@@ -482,8 +482,8 @@ main {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
-	gap: 0.5rem;
+	justify-content: flex-start;
+	gap: 0.4rem;
 	overflow-y: auto;
 	overflow-x: hidden;
 	min-height: 0;
@@ -495,6 +495,110 @@ main {
 	width: 100%;
 	max-width: 650px;
 	text-align: center;
+}
+
+/* Game clock - scoreboard style */
+#global_timer_container,
+#countdown_timer_container {
+	background: var(--color-bg1);
+	border: 2px solid var(--color-border);
+	border-radius: 8px;
+	padding: 0.3rem 1rem;
+	text-align: center;
+}
+
+#global_timer,
+#countdown_timer {
+	font-family: var(--font-heading);
+	font-size: clamp(2.2rem, 9vw, 4rem);
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	color: var(--color-text);
+	text-shadow: 0 0 30px var(--color-glow), 0 0 60px rgba(100, 130, 200, 0.08);
+}
+
+/* Status text (below clock) */
+#status_container {
+	padding: 0;
+}
+#status {
+	font-size: 0.8rem;
+	text-transform: uppercase;
+	letter-spacing: 0.15em;
+	color: var(--color-text-dim);
+}
+
+/* Score blocks row */
+.game-scores {
+	display: flex;
+	gap: 0.4rem;
+	justify-content: center;
+	width: 100%;
+}
+
+.score-block {
+	flex: 1;
+	max-width: 180px;
+	padding: 0.35rem 0.5rem;
+	background: var(--color-bg2);
+	border: 2px solid var(--team-color, var(--color-border));
+	border-radius: 6px;
+	text-align: center;
+}
+
+.score-label {
+	font-family: var(--font-heading);
+	font-size: 0.7rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: var(--team-color, var(--color-text-dim));
+	margin-bottom: 0.1rem;
+}
+
+.score-value {
+	font-family: var(--font-heading);
+	font-size: clamp(1.3rem, 4vw, 2rem);
+	font-weight: 700;
+	letter-spacing: 0.05em;
+}
+
+.score-sub {
+	font-size: 0.7rem;
+	color: var(--color-text-dim);
+	letter-spacing: 0.05em;
+}
+
+/* Action button row */
+.game-actions {
+	display: flex;
+	gap: 0.4rem;
+	justify-content: center;
+	width: 100%;
+}
+
+.game-actions label {
+	flex: 1;
+	max-width: 200px;
+}
+
+.game-actions button {
+	width: 100%;
+	padding: 1.2em 0.5em;
+	font-size: clamp(0.8rem, 2.5vw, 1rem);
+}
+
+/* Respawn notification flash */
+#respawn_notification_container {
+	min-height: 1.2em;
+}
+#respawn_notification {
+	font-family: var(--font-heading);
+	font-size: 0.85rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--color-text-accent);
 }
 
 /* ========================================

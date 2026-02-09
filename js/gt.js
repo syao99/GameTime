@@ -1574,15 +1574,29 @@ class gmTDM extends gtModule {
 		const self = this;
 		const activeTeams = this.owner.getActiveTeams();
 
-		// Rolling Respawn Timer display (shows countdown)
+		// Score blocks row
+		const scoresHost = document.createElement('div');
+		scoresHost.id = 'tdm_scores';
+		scoresHost.className = 'game-scores';
+		$id('game_ui').appendChild(scoresHost);
+		for (const team of activeTeams) {
+			const tl = team.toLowerCase();
+			const block = document.createElement('div');
+			block.className = 'score-block team-' + tl;
+			block.innerHTML = `<div class="score-label">${team}</div><div class="score-value" id="tdm_score_${tl}">0</div><div class="score-sub" id="tdm_pending_${tl}"></div>`;
+			scoresHost.appendChild(block);
+		}
+		this.gameUI._scoresContainer = { remove: () => scoresHost.remove() };
+
+		// Respawn timer display
 		this.gameUI.respawnTimerDisplay = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
 			{
 				containerID: 'respawn_timer_display_container',
 				selfID: 'respawn_timer_display',
-				displayName: 'Rolling Respawn Timer',
-				value: 'Rolling Respawn Timer: --:--',
+				displayName: 'Respawn Timer',
+				value: 'Respawn: --:--',
 				tag: 'h4',
 			},
 			UIBindingTypeTemplate.SIMPLE,
@@ -1601,22 +1615,19 @@ class gmTDM extends gtModule {
 			'',
 			() => {},
 			() => {
-				// Update the visible timer display
 				const comp = self.components.respawnTimer;
 				const remaining = comp.timer.getElapsed();
 				const formatted = formatStringFromTimeArray(formatTimeFromSecs(remaining, 2));
-				self.gameUI.respawnTimerDisplay.setValue('Rolling Respawn Timer: ' + formatted);
+				self.gameUI.respawnTimerDisplay.setValue('Respawn: ' + formatted);
 			},
 			() => {
-				// Timer ended - show respawn notification
 				self.processRespawnWave();
-				// Reset and restart timer
 				self.components.respawnTimer.timer.reset();
 				self.components.respawnTimer.play();
 			},
 		);
 
-		// Respawn notification display (shows per-team notifications)
+		// Respawn notification
 		this.gameUI.respawnNotification = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
@@ -1632,71 +1643,27 @@ class gmTDM extends gtModule {
 			'game_ui',
 		);
 
-		// Create score displays and respawn request buttons for each team
+		// Action buttons row
+		const actionsHost = document.createElement('div');
+		actionsHost.id = 'tdm_actions';
+		actionsHost.className = 'game-actions';
+		$id('game_ui').appendChild(actionsHost);
+		this.gameUI._actionsContainer = { remove: () => actionsHost.remove() };
+
 		for (const team of activeTeams) {
 			const teamLower = team.toLowerCase();
-
-			// Team section container
-			this.gameUI['section_' + teamLower] = new gtUIBinding(
-				this,
-				UIValueSource.INNERTEXT,
-				{
-					containerID: 'team_section_' + teamLower,
-					selfID: 'team_header_' + teamLower,
-					displayName: team,
-					value: team,
-					tag: 'h3',
-				},
-				UIBindingTypeTemplate.SIMPLE,
-				ValidationFunction.NONE,
-				'game_ui',
-			);
-
-			// Score display
-			this.gameUI['score_' + teamLower] = new gtUIBinding(
-				this,
-				UIValueSource.INNERTEXT,
-				{
-					containerID: 'score_container_' + teamLower,
-					selfID: 'score_' + teamLower,
-					displayName: 'Score',
-					value: 'Score: 0',
-					tag: 'span',
-				},
-				UIBindingTypeTemplate.SIMPLE,
-				ValidationFunction.NONE,
-				'team_section_' + teamLower,
-			);
-
-			// Pending respawns display per team
-			this.gameUI['pending_' + teamLower] = new gtUIBinding(
-				this,
-				UIValueSource.INNERTEXT,
-				{
-					containerID: 'pending_container_' + teamLower,
-					selfID: 'pending_' + teamLower,
-					displayName: 'Pending ' + team,
-					value: 'Pending: 0',
-					tag: 'span',
-				},
-				UIBindingTypeTemplate.SIMPLE,
-				ValidationFunction.NONE,
-				'team_section_' + teamLower,
-			);
-
-			// Request Respawn button
 			this.gameUI['respawn_btn_' + teamLower] = new gtUIBinding(
 				this,
 				UIValueSource.INNERTEXT,
 				{
 					containerID: 'respawn_btn_container_' + teamLower,
 					selfID: 'respawn_btn_' + teamLower,
-					displayName: 'Request Respawn ' + team,
-					value: 'Request Respawn ' + team,
+					displayName: 'Respawn',
+					value: 'Respawn',
 				},
 				UIBindingTypeTemplate.BUTTON,
 				ValidationFunction.NONE,
-				'team_section_' + teamLower,
+				'tdm_actions',
 				() => self.requestRespawn(team),
 			);
 			if (this.gameUI['respawn_btn_' + teamLower].thisElem) {
@@ -1714,11 +1681,13 @@ class gmTDM extends gtModule {
 
 		// Subtract points from this team's score (allow negative)
 		this.teamScores[team] -= pointsPerDeath;
-		this.gameUI['score_' + teamLower].setValue('Score: ' + this.teamScores[team]);
+		const scoreEl = $id('tdm_score_' + teamLower);
+		if (scoreEl) scoreEl.innerText = this.teamScores[team];
 
 		// Increment per-team respawn request count
 		this.teamRespawnRequests[team]++;
-		this.gameUI['pending_' + teamLower].setValue('Pending: ' + this.teamRespawnRequests[team]);
+		const pendingEl = $id('tdm_pending_' + teamLower);
+		if (pendingEl) pendingEl.innerText = this.teamRespawnRequests[team] + ' pending';
 
 		// Clear any previous notification
 		this.gameUI.respawnNotification.setValue('');
@@ -1742,9 +1711,8 @@ class gmTDM extends gtModule {
 
 			// Reset per-team count
 			this.teamRespawnRequests[team] = 0;
-			if (this.gameUI['pending_' + teamLower]) {
-				this.gameUI['pending_' + teamLower].setValue('Pending: 0');
-			}
+			const pendingEl = $id('tdm_pending_' + teamLower);
+			if (pendingEl) pendingEl.innerText = '';
 		}
 
 		// Show notifications (one per line using <br> for HTML)
@@ -1888,12 +1856,11 @@ class gmTDM extends gtModule {
 		for (const team of activeTeams) {
 			const teamLower = team.toLowerCase();
 			const btn = this.gameUI['respawn_btn_' + teamLower];
-			if (btn && btn.thisElem) {
-				btn.thisElem.disabled = !enabled;
+			if (btn && btn.containerElem) {
 				if (enabled) {
-					btn.thisElem.classList.remove('disabled');
+					btn.containerElem.classList.remove('hide');
 				} else {
-					btn.thisElem.classList.add('disabled');
+					btn.containerElem.classList.add('hide');
 				}
 			}
 		}
@@ -1937,7 +1904,7 @@ class gmTDM extends gtModule {
 
 		// Initial display - show the configured interval
 		const formatted = formatStringFromTimeArray(formatTimeFromSecs(intervalSecs, 2));
-		this.gameUI.respawnTimerDisplay.setValue('Rolling Respawn Timer: ' + formatted);
+		this.gameUI.respawnTimerDisplay.setValue('Respawn: ' + formatted);
 
 		// Hide the component's internal uiBinding (we use our own display)
 		if (this.components.respawnTimer.uiBinding && this.components.respawnTimer.uiBinding.containerElem) {
@@ -2089,7 +2056,21 @@ class gmKOTH extends gtModule {
 		const self = this;
 		const usableTeams = this.configUI.usableByTeams.getValue();
 
-		// Unified point status display with progress bar
+		// Score blocks row
+		const scoresHost = document.createElement('div');
+		scoresHost.id = 'koth_scores';
+		scoresHost.className = 'game-scores';
+		$id('game_ui').appendChild(scoresHost);
+		for (const team of usableTeams) {
+			const tl = team.toLowerCase();
+			const block = document.createElement('div');
+			block.className = 'score-block team-' + tl;
+			block.innerHTML = `<div class="score-label">${team}</div><div class="score-value" id="koth_score_${tl}">0</div>`;
+			scoresHost.appendChild(block);
+		}
+		this.gameUI._scoresContainer = { remove: () => scoresHost.remove() };
+
+		// Progress bar (capture/neutralize status)
 		const pointStatusHost = document.createElement('div');
 		pointStatusHost.id = 'point_status_container';
 		$id('game_ui').appendChild(pointStatusHost);
@@ -2113,7 +2094,6 @@ class gmKOTH extends gtModule {
 			'',
 			() => {},
 			() => {
-				// Award points while owned (even during neutralization attempts)
 				if (self.owningTeam && self.owner.gameState === GameState.PLAYING && !self.gameEnded) {
 					const pointsPerSec = parseInt(self.configUI.pointsOnOwnershipPerSecond.getValue()) || 1;
 					self.teamScores[self.owningTeam] += pointsPerSec;
@@ -2124,45 +2104,33 @@ class gmKOTH extends gtModule {
 			() => {},
 		);
 
-		// Capture buttons and score displays for each usable team
+		// Action buttons row
+		const actionsHost = document.createElement('div');
+		actionsHost.id = 'koth_actions';
+		actionsHost.className = 'game-actions';
+		$id('game_ui').appendChild(actionsHost);
+		this.gameUI._actionsContainer = { remove: () => actionsHost.remove() };
+
 		for (const team of usableTeams) {
 			const teamLower = team.toLowerCase();
 
-			// Team section (shows score)
-			this.gameUI['section_' + teamLower] = new gtUIBinding(
-				this,
-				UIValueSource.INNERTEXT,
-				{
-					containerID: 'koth_section_' + teamLower,
-					selfID: 'koth_header_' + teamLower,
-					displayName: team,
-					value: team + ': 0 pts',
-					tag: 'h3',
-				},
-				UIBindingTypeTemplate.SIMPLE,
-				ValidationFunction.NONE,
-				'game_ui',
-			);
-
-			// Capture button (hold to capture/neutralize)
 			this.gameUI['cap_btn_' + teamLower] = new gtUIBinding(
 				this,
 				UIValueSource.INNERTEXT,
 				{
 					containerID: 'cap_btn_container_' + teamLower,
 					selfID: 'cap_btn_' + teamLower,
-					displayName: 'Capture for ' + team,
-					value: 'Hold to Capture',
+					displayName: 'Capture',
+					value: 'Capture',
 				},
 				UIBindingTypeTemplate.BUTTON,
 				ValidationFunction.NONE,
-				'koth_section_' + teamLower,
+				'koth_actions',
 				() => {},
 				() => {},
 				true,
 			);
 
-			// Set up hold-to-capture behavior
 			const btn = this.gameUI['cap_btn_' + teamLower].thisElem;
 			if (btn) {
 				btn.classList.add('btn-team-' + teamLower);
@@ -2323,9 +2291,8 @@ class gmKOTH extends gtModule {
 		for (const team of usableTeams) {
 			const teamLower = team.toLowerCase();
 			const score = this.teamScores[team] || 0;
-			if (this.gameUI['section_' + teamLower]) {
-				this.gameUI['section_' + teamLower].setValue(team + ': ' + score + ' pts');
-			}
+			const el = $id('koth_score_' + teamLower);
+			if (el) el.innerText = score;
 		}
 	}
 
@@ -2334,16 +2301,12 @@ class gmKOTH extends gtModule {
 		for (const team of usableTeams) {
 			const teamLower = team.toLowerCase();
 			const btn = this.gameUI['cap_btn_' + teamLower];
-			if (btn && btn.thisElem) {
-				// Grey out owner's button when fully owned (progress == 100)
+			if (btn && btn.containerElem) {
+				// Hide owner's button when fully owned (progress == 100)
 				if (this.owningTeam === team && this.progress === 100) {
-					btn.thisElem.disabled = true;
-					btn.thisElem.classList.add('disabled');
-					btn.setValue('Point Owned');
+					btn.containerElem.classList.add('hide');
 				} else {
-					btn.thisElem.disabled = false;
-					btn.thisElem.classList.remove('disabled');
-					btn.setValue('Hold to Capture');
+					btn.containerElem.classList.remove('hide');
 				}
 			}
 		}
@@ -2354,13 +2317,11 @@ class gmKOTH extends gtModule {
 		for (const team of usableTeams) {
 			const teamLower = team.toLowerCase();
 			const btn = this.gameUI['cap_btn_' + teamLower];
-			if (btn && btn.thisElem) {
+			if (btn && btn.containerElem) {
 				if (!enabled) {
-					btn.thisElem.disabled = true;
-					btn.thisElem.classList.add('disabled');
+					btn.containerElem.classList.add('hide');
 				} else if (!(this.owningTeam === team && this.progress === 100)) {
-					btn.thisElem.disabled = false;
-					btn.thisElem.classList.remove('disabled');
+					btn.containerElem.classList.remove('hide');
 				}
 			}
 		}
@@ -2764,7 +2725,15 @@ class gmDisarm extends gtModule {
 		const self = this;
 		const attackerTeams = this.configUI.usableByTeams.getValue();
 
-		// Progress bar (shows device state + arming/disarming progress)
+		// Score blocks row
+		const scoresHost = document.createElement('div');
+		scoresHost.id = 'disarm_scores';
+		scoresHost.className = 'game-scores';
+		$id('game_ui').appendChild(scoresHost);
+		scoresHost.innerHTML = `<div class="score-block"><div class="score-label">Attackers</div><div class="score-value" id="disarm_atk_score">0</div></div><div class="score-block"><div class="score-label">Defenders</div><div class="score-value" id="disarm_def_score">0</div></div>`;
+		this.gameUI._scoresContainer = { remove: () => scoresHost.remove() };
+
+		// Progress bar (device state + arming/disarming progress)
 		const progressHost = document.createElement('div');
 		progressHost.id = 'action_progress_container';
 		$id('game_ui').appendChild(progressHost);
@@ -2794,41 +2763,16 @@ class gmDisarm extends gtModule {
 				comp.updateValue(formatted);
 			},
 			() => {
-				// Detonation!
 				self.detonate();
 			},
 		);
 
-		// Score displays
-		this.gameUI.attackerScore = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: 'attacker_score_container',
-				selfID: 'attacker_score',
-				displayName: 'Attackers',
-				value: 'Attackers: 0 pts',
-				tag: 'h3',
-			},
-			UIBindingTypeTemplate.SIMPLE,
-			ValidationFunction.NONE,
-			'game_ui',
-		);
-
-		this.gameUI.defenderScore = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: 'defender_score_container',
-				selfID: 'defender_score',
-				displayName: 'Defenders',
-				value: 'Defenders: 0 pts',
-				tag: 'h3',
-			},
-			UIBindingTypeTemplate.SIMPLE,
-			ValidationFunction.NONE,
-			'game_ui',
-		);
+		// Action buttons row
+		const actionsHost = document.createElement('div');
+		actionsHost.id = 'disarm_actions';
+		actionsHost.className = 'game-actions';
+		$id('game_ui').appendChild(actionsHost);
+		this.gameUI._actionsContainer = { remove: () => actionsHost.remove() };
 
 		// Arm buttons for each attacker team
 		for (const team of attackerTeams) {
@@ -2840,12 +2784,12 @@ class gmDisarm extends gtModule {
 				{
 					containerID: 'arm_btn_container_' + teamLower,
 					selfID: 'arm_btn_' + teamLower,
-					displayName: 'Arm (' + team + ')',
-					value: 'Hold to Arm (' + team + ')',
+					displayName: 'Arm',
+					value: 'Arm',
 				},
 				UIBindingTypeTemplate.BUTTON,
 				ValidationFunction.NONE,
-				'game_ui',
+				'disarm_actions',
 				() => {},
 				() => {},
 				true,
@@ -2863,7 +2807,7 @@ class gmDisarm extends gtModule {
 			}
 		}
 
-		// Disarm button (for defenders)
+		// Disarm button
 		this.gameUI.disarmBtn = new gtUIBinding(
 			this,
 			UIValueSource.INNERTEXT,
@@ -2871,11 +2815,11 @@ class gmDisarm extends gtModule {
 				containerID: 'disarm_btn_container',
 				selfID: 'disarm_btn',
 				displayName: 'Disarm',
-				value: 'Hold to Disarm',
+				value: 'Disarm',
 			},
 			UIBindingTypeTemplate.BUTTON,
 			ValidationFunction.NONE,
-			'game_ui',
+			'disarm_actions',
 			() => {},
 			() => {},
 			true,
@@ -2986,6 +2930,7 @@ class gmDisarm extends gtModule {
 		}
 
 		if (needsStatusUpdate || needsProgressUpdate) this.updateProgressDisplay();
+		if (needsStatusUpdate) this.updateButtonStates();
 	}
 
 	completeArm() {
@@ -3202,83 +3147,60 @@ class gmDisarm extends gtModule {
 	}
 
 	updateScoreDisplays() {
-		this.gameUI.attackerScore.setValue('Attackers: ' + this.attackerScore + ' pts');
-		this.gameUI.defenderScore.setValue('Defenders: ' + this.defenderScore + ' pts');
+		const atkEl = $id('disarm_atk_score');
+		if (atkEl) atkEl.innerText = this.attackerScore;
+		const defEl = $id('disarm_def_score');
+		if (defEl) defEl.innerText = this.defenderScore;
 	}
 
 	setButtonsEnabled(enabled) {
 		const attackerTeams = this.configUI.usableByTeams.getValue();
 
-		// Arm buttons
+		// Arm buttons - show when enabled and UNARMED
 		for (const team of attackerTeams) {
 			const teamLower = team.toLowerCase();
 			const btn = this.gameUI['arm_btn_' + teamLower];
-			if (btn && btn.thisElem) {
-				if (!enabled || this.deviceState !== 'UNARMED') {
-					btn.thisElem.disabled = true;
-					btn.thisElem.classList.add('disabled');
+			if (btn && btn.containerElem) {
+				if (enabled && this.deviceState === 'UNARMED') {
+					btn.containerElem.classList.remove('hide');
 				} else {
-					btn.thisElem.disabled = false;
-					btn.thisElem.classList.remove('disabled');
+					btn.containerElem.classList.add('hide');
 				}
 			}
 		}
 
-		// Disarm button
-		if (this.gameUI.disarmBtn && this.gameUI.disarmBtn.thisElem) {
-			if (!enabled || (this.deviceState !== 'ARMED' && this.deviceState !== 'DISARMING')) {
-				this.gameUI.disarmBtn.thisElem.disabled = true;
-				this.gameUI.disarmBtn.thisElem.classList.add('disabled');
+		// Disarm button - show when enabled and ARMED/DISARMING
+		if (this.gameUI.disarmBtn && this.gameUI.disarmBtn.containerElem) {
+			if (enabled && (this.deviceState === 'ARMED' || this.deviceState === 'DISARMING')) {
+				this.gameUI.disarmBtn.containerElem.classList.remove('hide');
 			} else {
-				this.gameUI.disarmBtn.thisElem.disabled = false;
-				this.gameUI.disarmBtn.thisElem.classList.remove('disabled');
+				this.gameUI.disarmBtn.containerElem.classList.add('hide');
 			}
 		}
 	}
 
 	updateButtonStates() {
-		// Update button states based on device state
 		const attackerTeams = this.configUI.usableByTeams.getValue();
 
-		// Arm buttons - only enabled when UNARMED
+		// Arm buttons - visible only when UNARMED
 		for (const team of attackerTeams) {
 			const teamLower = team.toLowerCase();
 			const btn = this.gameUI['arm_btn_' + teamLower];
-			if (btn && btn.thisElem) {
+			if (btn && btn.containerElem) {
 				if (this.deviceState === 'UNARMED' && !this.gameEnded) {
-					btn.thisElem.disabled = false;
-					btn.thisElem.classList.remove('disabled');
-					btn.setValue('Hold to Arm (' + team + ')');
+					btn.containerElem.classList.remove('hide');
 				} else {
-					btn.thisElem.disabled = true;
-					btn.thisElem.classList.add('disabled');
-					if (this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') {
-						btn.setValue('Device Armed');
-					} else if (this.deviceState === 'DETONATED') {
-						btn.setValue('Detonated');
-					} else if (this.deviceState === 'DISARMED') {
-						btn.setValue('Disarmed');
-					}
+					btn.containerElem.classList.add('hide');
 				}
 			}
 		}
 
-		// Disarm button - only enabled when ARMED
-		if (this.gameUI.disarmBtn && this.gameUI.disarmBtn.thisElem) {
+		// Disarm button - visible only when ARMED/DISARMING
+		if (this.gameUI.disarmBtn && this.gameUI.disarmBtn.containerElem) {
 			if ((this.deviceState === 'ARMED' || this.deviceState === 'DISARMING') && !this.gameEnded) {
-				this.gameUI.disarmBtn.thisElem.disabled = false;
-				this.gameUI.disarmBtn.thisElem.classList.remove('disabled');
-				this.gameUI.disarmBtn.setValue('Hold to Disarm');
+				this.gameUI.disarmBtn.containerElem.classList.remove('hide');
 			} else {
-				this.gameUI.disarmBtn.thisElem.disabled = true;
-				this.gameUI.disarmBtn.thisElem.classList.add('disabled');
-				if (this.deviceState === 'UNARMED') {
-					this.gameUI.disarmBtn.setValue('Device Not Armed');
-				} else if (this.deviceState === 'DETONATED') {
-					this.gameUI.disarmBtn.setValue('Detonated');
-				} else if (this.deviceState === 'DISARMED') {
-					this.gameUI.disarmBtn.setValue('Disarmed');
-				}
+				this.gameUI.disarmBtn.containerElem.classList.add('hide');
 			}
 		}
 	}
