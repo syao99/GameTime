@@ -105,7 +105,22 @@ input[type="number"] {
 
 .wb-switch input { padding: 3px; }
 .wb-check input, .wb-radio input { padding: 0; }
-.wb input:checked { background-color: var(--color-bg4); }
+.wb-switch input { background-color: var(--color-bg1); }
+.wb-switch input:checked { background-color: var(--color-text); }
+
+/* Checkbox filled indicator when checked */
+.wb-check input::after {
+	content: '';
+	display: block;
+	width: 8px;
+	height: 8px;
+	border-radius: 1px;
+	margin: 3px auto;
+	transition: var(--wb-anim-time);
+}
+.wb-check input:checked::after {
+	background: var(--color-text);
+}
 
 /* --- Buttons --- */
 button {
@@ -498,6 +513,7 @@ main {
 	overflow: hidden;
 	background: var(--color-bg2);
 	margin-bottom: 0.5em;
+	min-height: 2.2em;
 }
 
 .prog-meter.flash {
@@ -518,6 +534,8 @@ main {
 .prog-meter .status {
 	position: relative;
 	z-index: 1;
+	min-height: 1em;
+	padding: 0.25em 0.5em;
 }
 
 /* Team-colored progress bars */
@@ -588,18 +606,10 @@ main {
    Responsive
    ======================================== */
 
-/* Landscape - game UI goes horizontal */
+/* Landscape tweaks - keep single column */
 @media (orientation: landscape) and (min-width: 768px) {
-	#game_ui {
-		flex-direction: row;
-		flex-wrap: wrap;
-		justify-content: center;
-		align-items: flex-start;
-	}
-
 	#game_ui > div {
-		flex: 1 1 45%;
-		min-width: 280px;
+		max-width: 700px;
 	}
 }
 

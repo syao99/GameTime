@@ -2764,27 +2764,11 @@ class gmDisarm extends gtModule {
 		const self = this;
 		const attackerTeams = this.configUI.usableByTeams.getValue();
 
-		// Device status display
-		this.gameUI.deviceStatus = new gtUIBinding(
-			this,
-			UIValueSource.INNERTEXT,
-			{
-				containerID: 'device_status_container',
-				selfID: 'device_status',
-				displayName: 'Device Status',
-				value: 'UNARMED',
-				tag: 'h2',
-			},
-			UIBindingTypeTemplate.SIMPLE,
-			ValidationFunction.NONE,
-			'game_ui',
-		);
-
-		// Progress display with progress bar (arming/disarming)
+		// Progress bar (shows device state + arming/disarming progress)
 		const progressHost = document.createElement('div');
 		progressHost.id = 'action_progress_container';
 		$id('game_ui').appendChild(progressHost);
-		progressHost.innerHTML = `<div class='prog-meter'><div id='action_progress_bar' class='prog-bar'></div><div id='action_progress' class='status'></div></div>`;
+		progressHost.innerHTML = `<div class='prog-meter'><div id='action_progress_bar' class='prog-bar'></div><div id='action_progress' class='status'>UNARMED</div></div>`;
 		this.gameUI.actionProgress = {
 			setValue: (text) => { const el = $id('action_progress'); if (el) el.innerText = text; },
 			remove: () => { if (progressHost.parentNode) progressHost.remove(); },
@@ -3001,8 +2985,7 @@ class gmDisarm extends gtModule {
 			}
 		}
 
-		if (needsStatusUpdate) this.updateDeviceStatus();
-		if (needsProgressUpdate) this.updateProgressDisplay();
+		if (needsStatusUpdate || needsProgressUpdate) this.updateProgressDisplay();
 	}
 
 	completeArm() {
@@ -3181,13 +3164,12 @@ class gmDisarm extends gtModule {
 	}
 
 	updateDeviceStatus() {
-		this.gameUI.deviceStatus.setValue(this.deviceState);
+		this.updateProgressDisplay();
 	}
 
 	updateProgressDisplay() {
 		const bar = this.gameUI._progressBar;
 
-		// Prioritize disarm progress, hide "Arming: 100%" when fully armed
 		if (this.disarmProgress > 0) {
 			const pct = Math.round(this.disarmProgress);
 			this.gameUI.actionProgress.setValue('Disarming: ' + pct + '%');
@@ -3204,8 +3186,18 @@ class gmDisarm extends gtModule {
 				if (this.armingTeam) bar.classList.add('team-' + this.armingTeam.toLowerCase());
 			}
 		} else {
-			this.gameUI.actionProgress.setValue('');
-			if (bar) bar.style.width = '0%';
+			// No active progress - show device state
+			this.gameUI.actionProgress.setValue(this.deviceState);
+			if (bar) {
+				bar.className = 'prog-bar';
+				if (this.armProgress >= 100 && this.armingTeam) {
+					// Device is armed - show full bar with team color
+					bar.style.width = '100%';
+					bar.classList.add('team-' + this.armingTeam.toLowerCase());
+				} else {
+					bar.style.width = '0%';
+				}
+			}
 		}
 	}
 
@@ -3350,7 +3342,6 @@ class gmDisarm extends gtModule {
 		// Initialize components (creates uiBinding and timer)
 		super.onInitPlay();
 
-		this.updateDeviceStatus();
 		this.updateProgressDisplay();
 		this.updateScoreDisplays();
 

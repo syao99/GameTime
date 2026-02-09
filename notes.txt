@@ -27,3 +27,34 @@ UI cleanup:
 status bar like tgmpe
 action button position below bar like tgmpe
 expose audio params to add and preload custom mp3 files
+
+
+
+on the initial screen, let the three main buttons (create new preset, paste preset, and delete all) fill the entire row in one line if the screen is wide enough. if the screen is not wide enough, ensure all of them display at identical width, vertically stacked. try to let CSS do this automatically as emergent behavior, avoid using media queries at specific widths. flexbox or grid should be able to handle this. when stacked vertically, ensure space between buttons. do not adjust the existing buttons' sizes.
+
+
+
+evaluate the following UI proposal:
+
+rearrange the game screen to flow a bit more nicely. have the current countdown/game timer placed at the very top, with an FA clock icon to its left.
+next, merge everything into a single, grand status bar. the bar should basically replace the ticking percentage display, and fill from the middle out to both ends symmetrically. do NOT alter any underrlying logic driving the actual percentage, just use it to drive the progress bar filling.
+the progress bar's color should match the color of the team performing the action, watch out for font contrast issues.
+
+any team-specific action button (such as Hold to Arm, or Hold to Capture) should use the team specific color. again, watch out for text contrast.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+move the team action buttons into a single row for every game type. ensure consistent formatting (get rid of the (red) and (blue) indicators). instead of greying out action buttons, make them disappear.
+
+check inputs and ensure color consistency. when checking a team checkbox, the background color changes and shouldn't. it should only add the white square (which it already does) but not change that color. see if you can style the up and down arrows for the number fields.
