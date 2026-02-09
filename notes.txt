@@ -55,6 +55,6 @@ any team-specific action button (such as Hold to Arm, or Hold to Capture) should
 
 
 
-move the team action buttons into a single row for every game type. ensure consistent formatting (get rid of the (red) and (blue) indicators). instead of greying out action buttons, make them disappear.
+move the team action buttons into a single row for every game type. ensure consistent formatting (get rid of the (red) and (blue) indicators). instead of greying out action buttons, make them disappear. score should appear between game clock and progress bar, not next to action buttons. see if you can make the game clock a bit more prominent and readable, styled a bit like a sports stadium scoreboard but maintaining consistent style match to the rest of the layout. show off those team colors that have already been defined!
 
-check inputs and ensure color consistency. when checking a team checkbox, the background color changes and shouldn't. it should only add the white square (which it already does) but not change that color. see if you can style the up and down arrows for the number fields.
+check inputs and ensure color consistency. when checking a team checkbox, the background color changes and shouldn't. it should only add the white square (which it already does) but not change that color. see if you can style the up and down arrows for the number fields as well.
