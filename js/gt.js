@@ -240,49 +240,62 @@ const UIBindingTypeValueSource = Object.freeze({
 const UIBindingTypeTemplate = Object.freeze({
 	TIMEHHMMSS: (params) => `
 		<label id='${params.containerID}' class='line-item'>
-			${params.displayName} <input type='number' id='${params.selfID}_hrs' min='0' max='24' value='${params.value[2]}' />h
-			&nbsp;:&nbsp;
-			<input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[1]}' />m
-			&nbsp;:&nbsp;
-			<input type='number' id='${params.selfID}_secs' min='0' max='59' value='${params.value[0]}' />s
+			<span class='label'>${params.displayName}</span>
+			<span class='li-time'>
+				<input type='number' id='${params.selfID}_hrs' min='0' max='24' value='${params.value[2]}' /><span>h</span>
+				<span class='li-time-sep'>:</span>
+				<input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[1]}' /><span>m</span>
+				<span class='li-time-sep'>:</span>
+				<input type='number' id='${params.selfID}_secs' min='0' max='59' value='${params.value[0]}' /><span>s</span>
+			</span>
 		</label>
 		`,
 	TIMEMMSS: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item'>
-			${params.displayName} <input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[1]}' />m
-			&nbsp;:&nbsp;
-			<input type='number' id='${params.selfID}_secs' min='0' max='59' value='${params.value[0]}' />s
+			<span class='label'>${params.displayName}</span>
+			<span class='li-time'>
+				<input type='number' id='${params.selfID}_mins' min='0' max='59' value='${params.value[1]}' /><span>m</span>
+				<span class='li-time-sep'>:</span>
+				<input type='number' id='${params.selfID}_secs' min='0' max='59' value='${params.value[0]}' /><span>s</span>
+			</span>
 		</label>
 		`,
 	TIMESS: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item'>
-			${params.displayName} <input type='number' id='${params.selfID}' min='0' max='59' value='${params.value}' />s
+			<span class='label'>${params.displayName}</span>
+			<span class='li-time'>
+				<input type='number' id='${params.selfID}' min='0' max='59' value='${params.value}' /><span>s</span>
+			</span>
 		</label>
 		`,
 	STRING: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item'>
-			${params.displayName} <input type='text' id='${params.selfID}' value='${params.value}' />
+			<span class='label'>${params.displayName}</span>
+			<input type='text' id='${params.selfID}' value='${params.value}' />
 		</label>
 		`,
 	RANGEDINT: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item'>
-			${params.displayName} <input type='number' id='${params.selfID}' min=${params.min} max=${params.max} value='${params.value}' />
+			<span class='label'>${params.displayName}</span>
+			<input type='number' id='${params.selfID}' min=${params.min} max=${params.max} value='${params.value}' />
 		</label>
 		`,
 	BOOL: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item wb wb-switch'>
-			${params.displayName} <input type='checkbox' id='${params.selfID}' ${params.value ? `checked` : ``} /><span class='wb'></span>
+			<span class='label'>${params.displayName}</span>
+			<input type='checkbox' id='${params.selfID}' ${params.value ? `checked` : ``} /><span class='wb'></span>
 		</label>
 		`,
 	SELECT: (params) =>
 		`
 		<label id='${params.containerID}' class='line-item'>
-			${params.displayName} <select type='checkbox' id='${params.selfID}'>
+			<span class='label'>${params.displayName}</span>
+			<select type='checkbox' id='${params.selfID}'>
 			${params.options.map(option => `<option value='${option}'>${option}</option>`).join('')}
 			</select>
 		</label>
