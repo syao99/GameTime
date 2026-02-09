@@ -1,11 +1,26 @@
 /*
-contents:
-00 overloads, shortcuts, helpers, statics
-01 enums & globals
-02 base framework classes
-03 specific framework classes
-04 implemented classes & data/state
-05 app
+GameTime3 - Game Timer & Configuration System
+Main application file (~4000 lines)
+
+Contents:
+00 - Overloads, Shortcuts, Helpers, Statics (~10-130)
+     Prototype extensions, DOM shortcuts, helper functions, static utilities
+
+01 - Enums & Globals (~130-415)
+     GameState, Team, ObjectiveType, AppPage, UIValueSource, UIBindingType,
+     TriggerAction, TriggerType, ValidationFunction, UIBindingTypeTemplate
+
+02 - Base Framework Classes (~415-740)
+     gtTimer, gtUIBinding, gtComponent, gtModule
+
+03 - Specific Framework Classes (~740-1060)
+     gtConfigManager, gtGameManager
+
+04 - Implemented Game Mode Classes (~1060-3975)
+     gmUniversal, gmTDM, gmKOTH, gmDisarm, gm3T
+
+05 - Application (~4020-4040)
+     gtApp, initialization
 */
 
 // 00 overloads, shortcuts, helpers, statics

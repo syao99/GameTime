@@ -286,6 +286,25 @@ main > section {
 	text-align: center;
 }
 
+/* Load screen main action buttons */
+#load {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	justify-content: center;
+	align-items: flex-start;
+}
+
+#load > h3 {
+	width: 100%;
+	text-align: center;
+}
+
+#load > button {
+	flex: 1 1 200px;
+	min-width: 200px;
+}
+
 /* Preset buttons */
 #game_presets {
 	display: flex;
@@ -294,6 +313,7 @@ main > section {
 	width: 100%;
 	max-width: 500px;
 	margin: 1rem auto;
+	flex-basis: 100%;
 }
 
 #game_presets button {

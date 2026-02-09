@@ -10,7 +10,7 @@
 GameTime3/
 ├── index.html              # Main HTML entry point
 ├── js/
-│   └── gt.js               # Main application (~1500 lines)
+│   └── gt.js               # Main application (~4000 lines)
 ├── css/
 │   ├── styles.css          # Application styles
 │   ├── reset.css           # CSS reset
@@ -22,7 +22,8 @@ GameTime3/
 │   └── numeral.min.js      # Number formatting
 ├── eslint.config.mjs       # ESLint configuration
 ├── jsconfig.json           # JS compiler options (ES2022)
-└── dev-server.bat          # Development server launcher
+├── dev-server.bat          # Development server launcher
+└── CLAUDE.md               # This file - project documentation
 ```
 
 ## Technology Stack
@@ -52,15 +53,29 @@ gtGameManager     - Game state control (STOPPED/PLAYING/PAUSED)
 gtApp             - Top-level application controller
 ```
 
+### Code Organization ([gt.js](js/gt.js))
+
+The main JavaScript file is organized into sections (see header comment):
+
+- **Section 00** (~lines 10-130): Prototype extensions, DOM shortcuts, helper functions, statics
+- **Section 01** (~lines 130-415): Enums, constants, global functions, templates
+- **Section 02** (~lines 415-740): Base framework classes (gtTimer, gtUIBinding, gtComponent, gtModule)
+- **Section 03** (~lines 740-1060): Specific framework classes (gtConfigManager, gtGameManager)
+- **Section 04** (~lines 1060-3975): Implemented game mode classes (gmUniversal, gmTDM, gmKOTH, gmDisarm, gm3T)
+- **Section 05** (~lines 4020-4040): Application class (gtApp) and initialization
+
 ### Key Enums & Constants
 
-Located at top of [gt.js](js/gt.js) (~line 140):
+Located in [gt.js](js/gt.js) section 01 (lines ~130-350):
 
-- **GameState:** STOPPED, PLAYING, PAUSED
-- **ObjectiveType:** NONE, TDM, HILLPOST, DISARM, TTT
-- **Team:** RED, BLUE, GREEN, YELLOW (expandable via single enum edit)
-- **AppPage:** LOAD, CONFIG, GAME
-- **TriggerType:** START, UPDATECOARSE, UPDATEFINE, BEGINACTION, ENDACTIONSUCCESS, ENDACTIONFAILURE
+- **GameState:** STOPPED, PLAYING, PAUSED (~line 132)
+- **TriggerAction:** STOP (~line 136) - Actions that can be triggered programmatically
+- **Team:** RED, BLUE, GREEN, YELLOW (~line 140) - Expandable via single enum edit
+- **ObjectiveType:** NONE, TDM, HILLPOST, DISARM, TTT (~line 147)
+- **AppPage:** LOAD, CONFIG, GAME (~line 155)
+- **UIValueSource:** VALUE, INNERTEXT, CHECKED, MULTIVALUE, MULTIINNERTEXT, MULTICHECKED (~line 159)
+- **UIBindingType:** STRING, RANGEDINT, BOOL, SELECT, TIMEMMSS, TIMEHHMMSS, TEAMCHECKBOXES, etc. (~line 169)
+- **TriggerType:** START, UPDATECOARSE, UPDATEFINE, BEGINACTION, ENDACTIONSUCCESS, ENDACTIONFAILURE (~line 345)
 
 ## Code Patterns & Conventions
 
@@ -215,88 +230,68 @@ Game modes access via: `this.owner.getActiveTeams()`
 ## Phase 2: Game Mode Implementations - COMPLETED
 
 ### 2.1 Timer Only (NONE)
-**Status:** Mostly complete
-**Tasks:**
-- Verify global timer works correctly
-- Ensure countdown → game timer transition works
-- No team system needed
+**Status:** ✅ Complete
+
+Simple countdown and/or game timer without scoring or teams. Useful for time-limited rounds or exercises.
 
 ### 2.2 Team Deathmatch (TDM)
-**File:** [gt.js](js/gt.js) - `gmTDM` class
-**Required Features:**
+**Status:** ✅ Complete
+**File:** [gt.js](js/gt.js) - `gmTDM` class (~lines 1480-1800)
 
-1. **Rolling Respawn Timer**
-   - Players respawn in groups at the interval (not individually)
-   - Add `gtComponent` for respawn timer display
-   - Visual/audio cue when respawn wave occurs
-   - Show wave count
-
-2. **Teams In Play** - Inherited from universal config
-
-3. **Game UI:**
-   - Rolling respawn countdown timer
-   - Respawn wave counter
-   - Per-team score display
+**Implemented Features:**
+- Rolling respawn timer (group spawns at intervals, not individual)
+- Respawn wave notifications with visual display and setTimeout cleanup
+- Per-team score tracking with +/- buttons
+- Respawn wave counter display
+- Configurable: respawn interval, points per kill, points per spawn
 
 ### 2.3 Hill/Outpost (KOTH)
-**File:** [gt.js](js/gt.js) - `gmKOTH` class
-**Required Features:**
+**Status:** ✅ Complete
+**File:** [gt.js](js/gt.js) - `gmKOTH` class (~lines 1800-2420)
 
-1. **Fix usableByTeams** - Convert to filtered checkbox system
-2. **Fix startingTeam** - Dropdown auto-populated from active teams + "None"
-3. **Game UI:**
-   - Capture progress bar
-   - Current owner display
-   - **One CAPTURE button per usable team** with CSS class for team color
-   - Capture mechanics:
-     - Team can capture if objective is neutral OR owned by another team
-     - Cannot capture own objective
-     - Same pattern as Disarm arm/disarm logic
+**Implemented Features:**
+- Filtered team checkboxes for "Usable By Teams" (auto-filters to active teams)
+- Starting team dropdown (active teams + "None" option)
+- Hold-to-capture mechanic with progress bar
+- One capture button per usable team with team color styling
+- Cannot capture own objective (buttons disabled when team owns hill)
+- Current owner display
+- Per-team scoring (+1 point per second while holding objective)
+- Configurable: capture time, points per second, starting owner
 
 ### 2.4 Disarm
-**File:** [gt.js](js/gt.js) - `gmDisarm` class
-**Required Features:**
+**Status:** ✅ Complete
+**File:** [gt.js](js/gt.js) - `gmDisarm` class (~lines 2550-3486)
 
-1. **Fix usableByTeams** - Convert to filtered checkbox system
+**Implemented Features:**
+- Filtered team checkboxes for "Usable By Teams"
+- Hold-to-arm mechanic with progress bar and gradual decay
+- Hold-to-disarm mechanic with progress bar and gradual decay
+- One ARM button per allowed team (for score tracking)
+- DISARM button available only to non-arming teams
+- Detonation countdown timer with accelerating tick sound
+- Web Audio API integration for tension-building audio feedback
+- Device states: UNARMED → ARMING → ARMED → DISARMING → DISARMED/DETONATED
+- Score tracking: +1 for successful arm, +1 for successful disarm, +5 for detonation
+- Results screen showing attacker/defender scores and win reason
+- Configurable: arm time, disarm time, detonation time
 
-2. **Game UI - ARM action:**
-   - **One ARM button per allowed team** (for score tracking)
-   - Button has CSS class for team color styling (e.g., `btn-team-red`)
-   - When armed, records which team armed it
+### 2.5 Trouble in Traitor Town (3T)
+**Status:** ✅ Complete
+**File:** [gt.js](js/gt.js) - `gm3T` class (~lines 3486-3975)
 
-3. **Game UI - DISARM action:**
-   - Available to non-arming teams only
-   - OR if armed by a different allowed team than the one attempting disarm
-   - Example: If Red arms, Blue can disarm. If Blue then arms, Red can disarm.
-
-4. **Timers:**
-   - Armed countdown timer (time until detonation)
-   - Progress bars for arm/disarm actions
-
-### 2.5 Trouble in Traitor Town (TTT)
-**File:** [gt.js](js/gt.js) - `gm3T` class
-**Required Features:**
-
-1. **No team system** - This mode doesn't use teams
-
-2. **Role Generation:**
-   ```javascript
-   generateRoles(totalPlayers, traitorCount, sheriffCount) {
-       const roles = [];
-       for (let i = 0; i < traitorCount; i++) roles.push('Traitor');
-       for (let i = 0; i < sheriffCount; i++) roles.push('Sheriff');
-       while (roles.length < totalPlayers) roles.push('Innocent');
-       return shuffleArray(roles);  // Fisher-Yates shuffle
-   }
-   ```
-
-3. **Game UI:**
-   - **"Hold to View Role" button** - Shows role ONLY while pressed, hides on release
-     - Use `mousedown`/`touchstart` to show
-     - Use `mouseup`/`touchend`/`mouseleave` to hide
-   - **"Next Player" button** - Advances to next player's turn
-   - **Current player indicator** - "Player 3 of 10"
-   - Roles generated once at game start, shuffled order
+**Implemented Features:**
+- No team system (individual player roles)
+- Fisher-Yates shuffled role assignment (Traitor/Sheriff/Innocent)
+- "Hold to View Role" button (mousedown/touchstart shows, mouseup/touchend/mouseleave hides)
+- Role persistence across pause/stop (preserved until Reset)
+- "Next Player" button advances through player sequence
+- Player elimination tracking with "Mark Eliminated" button
+- Current player indicator ("Player X of Y")
+- Automatic win detection (all traitors eliminated OR all innocents eliminated)
+- Results screen showing winner and win reason
+- Session-based role shuffling (new shuffle only on Reset, not on replay)
+- Configurable: total players, traitor count, sheriff count
 
 ---
 
@@ -431,6 +426,11 @@ class gmNewMode extends gtModule {
         super.onStop();
         // Custom stop/reset logic
     }
+
+    onReset() {
+        super.onReset();
+        // Custom reset logic (called before onInitPlay when Reset button pressed)
+    }
 }
 ```
 
@@ -444,10 +444,37 @@ const ObjectiveTypeClass = Object.freeze({
 
 ## Adding a New UI Binding Type
 
-1. **Add to UIBindingType enum** (~line 200)
+1. **Add to UIBindingType enum** (~line 169)
 2. **Add value source mapping** in `UIBindingTypeValueSource`
 3. **Add HTML template** in `UIBindingTypeTemplate`
 4. **If needed:** Add handling in `gtUIBinding.getValue()` and `setValue()`
+
+## CSS Patterns & Responsive Design
+
+### Responsive Layout Strategy
+- Avoid media queries at specific breakpoints when possible
+- Use flexbox with `flex-wrap` for automatic responsive behavior
+- Use `clamp()` for fluid typography and spacing
+- Example: `font-size: clamp(1rem, 3vw, 2rem)` - scales between 1rem and 2rem based on viewport
+
+### Team Color System
+- CSS custom properties for team colors: `--team-color`
+- Applied via classes: `.team-red`, `.btn-team-red`, etc.
+- Buttons get left border in team color
+- Checkboxes get full border in team color
+- Automatically inherits from Team enum
+
+### Load Screen Button Layout
+- Uses `flex: 1 1 200px` and `min-width: 200px` for automatic wrapping
+- Wide screens: buttons fill row horizontally
+- Narrow screens: buttons stack vertically with equal width
+- No media queries needed - emergent behavior from flex properties
+
+### Main Layout
+- Centered content with `max-width` constraints
+- Flexbox for vertical stacking with `gap` for spacing
+- Portrait/landscape optimizations using `@media (orientation: landscape)`
+- Game UI components use `flex-wrap` to adapt to available space
 
 ---
 
@@ -468,6 +495,39 @@ For objectives where multiple teams can interact (KOTH capture, Disarm arm/disar
 - Mode-specific "Usable By Teams" checkboxes only show teams from universal "Teams In Play"
 - If a team is removed from "Teams In Play", it's automatically excluded from mode options
 
+### Reset System
+- `gtGameManager.gameEnded` flag tracks whether game has concluded (vs never started)
+- When game ends, Start button is hidden and Reset button appears
+- Reset button calls `onReset()` on game modes, then `onInitPlay()` to return to pre-game state
+- 3T mode uses this to shuffle fresh roles between games while preserving roles during a session
+
+### Progress Decay (Disarm Mode)
+- Unified tick system processes both progress and decay at the same rate
+- When player releases action button, progress gradually decays back to zero
+- Uses same `progressIncrement` value for both growth and decay for consistent feel
+- Prevents "spam clicking" exploits by requiring sustained action
+
+### Audio System (Disarm Mode)
+- Uses Web Audio API (`AudioContext`, `OscillatorNode`, `GainNode`)
+- Tick sound accelerates as detonation approaches (doubles speed at half-time intervals)
+- Starts at 1 tick/second, accelerates down to maximum of 20 ticks/second (50ms interval)
+- Provides audio tension feedback without overwhelming the player
+
+### Role Persistence (3T Mode)
+- `rolesAssignedForSession` flag prevents role re-shuffling during a game session
+- Roles assigned once when entering game screen, preserved through play/pause/stop
+- Only Reset button triggers fresh role shuffle via `onReset()` hook
+- Ensures players see same role at end-game results as they did during pre-game reveal
+
+### UI/UX Design
+- Centered, game-like layout using flexbox
+- Responsive design supporting both portrait and landscape orientations
+- Fluid typography using `clamp()` for automatic scaling
+- Team color system using CSS custom properties (`--team-color`)
+- Game title displays as "{{Preset Name}} - {{Game Mode}}"
+- Button icons have consistent spacing using margin
+- Load screen action buttons automatically stack vertically on narrow screens
+
 ---
 
 ## Commands
@@ -486,7 +546,16 @@ npx eslint js/
 - Time values stored as arrays: `[seconds, minutes]` or `[seconds, minutes, hours]`
 - Auto-save uses 1-second debounce timeout
 - Presets stored in `localStorage['gtPresets']` as JSON
-- All game modes inherit lifecycle hooks from `gtModule`: `onInitPlay`, `onPlay`, `onPause`, `onStop`
+- All game modes inherit lifecycle hooks from `gtModule`: `onInitPlay`, `onGameStart`, `onPlay`, `onPause`, `onStop`, `onReset`
+
+### Lifecycle Hook Details
+
+- **onInitPlay()** - Called when entering game screen (from config or from reset), before game starts
+- **onGameStart()** - Called when game actually begins (after countdown ends or when Start button pressed)
+- **onPlay()** - Called when game resumes from pause or starts
+- **onPause()** - Called when game is paused
+- **onStop()** - Called when game ends (time limit, score limit, or manual stop)
+- **onReset()** - Called when Reset button pressed (before onInitPlay), allows fresh initialization (e.g., 3T shuffles new roles)
 
 ---
 
