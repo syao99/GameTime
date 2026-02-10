@@ -399,6 +399,73 @@ const GameState = Object.freeze({
 	PAUSED: 'Paused',
 });
 
+// Audio Hook System
+// Configure announcer audio clips for game events (e.g., Halo, Counter-Strike style).
+// Place audio files in the 'audio/' folder, then set file paths below.
+// Team-qualified keys (e.g., 'team_win_red') override the base key ('team_win').
+// Empty string = no audio for that hook.
+
+const AudioHook = Object.freeze({
+	// Universal
+	GAME_START: 'game_start',             // After countdown ends, game begins
+	GAME_OVER: 'game_over',               // Any game end (always plays last)
+	COUNTDOWN_TICK: 'countdown_tick',     // Each countdown second (3... 2... 1...)
+	// TDM
+	RESPAWN_WAVE: 'respawn_wave',         // Rolling respawn wave fires
+	// KOTH
+	HILL_CAPTURED: 'hill_captured',       // Team captures the objective
+	HILL_NEUTRALIZED: 'hill_neutralized', // Objective ownership removed
+	HILL_CONTESTED: 'hill_contested',     // Enemy begins neutralizing
+	NEAR_SCORE_LIMIT: 'near_score_limit', // Team within 30pts of score limit
+	// Disarm
+	BOMB_ARMED: 'bomb_armed',             // Device fully armed
+	BOMB_DISARMED: 'bomb_disarmed',       // Device fully disarmed
+	BOMB_DETONATED: 'bomb_detonated',     // Device detonated
+	// Win conditions (TEAM_WIN supports qualifier: 'team_win_red', 'team_win_blue', etc.)
+	TEAM_WIN: 'team_win',
+	ATTACKERS_WIN: 'attackers_win',
+	DEFENDERS_WIN: 'defenders_win',
+	TRAITORS_WIN: 'traitors_win',
+	INNOCENTS_WIN: 'innocents_win',
+	DRAW: 'draw',
+});
+
+// User-editable audio file mapping.
+// Set values to relative file paths, e.g., 'audio/game_start.mp3'
+// Add team-qualified keys for team-specific clips (checked first, falls back to base).
+const AudioHookConfig = {
+	// -- Universal --
+	game_start: '',
+	game_over: '',
+	countdown_tick: '',
+	// -- TDM --
+	respawn_wave: '',
+	// -- KOTH --
+	hill_captured: '',        // Generic capture clip
+	hill_captured_red: '',    // Team-specific overrides
+	hill_captured_blue: '',
+	hill_captured_green: '',
+	hill_captured_yellow: '',
+	hill_neutralized: '',
+	hill_contested: '',
+	near_score_limit: '',
+	// -- Disarm --
+	bomb_armed: '',
+	bomb_disarmed: '',
+	bomb_detonated: '',
+	// -- Win conditions --
+	team_win: '',             // Generic fallback: "Team wins!"
+	team_win_red: '',         // Team-specific: "Red team wins!"
+	team_win_blue: '',
+	team_win_green: '',
+	team_win_yellow: '',
+	attackers_win: '',
+	defenders_win: '',
+	traitors_win: '',
+	innocents_win: '',
+	draw: '',
+};
+
 const TickInterval = Object.freeze({
 	EVERYFRAME: 0, // in milliseconds
 	EVERYSECOND: 1000,
@@ -443,6 +510,54 @@ SetPage = (page) => {
 }
 
 // 02 base framework classes
+
+// Audio queue for announcer clips. Plays queued audio files sequentially.
+// Usage: audioQueue.fire(AudioHook.GAME_START) or audioQueue.fire(AudioHook.TEAM_WIN, 'Red')
+class gtAudioQueue {
+	constructor() {
+		this.queue = [];
+		this.isPlaying = false;
+		this.currentAudio = null;
+		this.muted = false;
+	}
+
+	// Queue an audio clip for a hook. Qualifier enables team-specific lookups:
+	// fire('team_win', 'Red') → tries 'team_win_red' first, falls back to 'team_win'.
+	fire(hookName, qualifier = null) {
+		if (this.muted) return;
+		const qualifiedKey = qualifier
+			? hookName + '_' + qualifier.toLowerCase()
+			: null;
+		const path = (qualifiedKey && AudioHookConfig[qualifiedKey])
+			|| AudioHookConfig[hookName];
+		if (!path) return;
+		this.queue.push(path);
+		if (!this.isPlaying) this.playNext();
+	}
+
+	playNext() {
+		if (this.queue.length === 0) {
+			this.isPlaying = false;
+			this.currentAudio = null;
+			return;
+		}
+		this.isPlaying = true;
+		const path = this.queue.shift();
+		this.currentAudio = new Audio(path);
+		this.currentAudio.onended = () => this.playNext();
+		this.currentAudio.onerror = () => this.playNext();
+		this.currentAudio.play().catch(() => this.playNext());
+	}
+
+	clear() {
+		this.queue = [];
+		if (this.currentAudio) {
+			this.currentAudio.pause();
+			this.currentAudio = null;
+		}
+		this.isPlaying = false;
+	}
+}
 
 class gtTimer {
 	constructor(
@@ -952,8 +1067,10 @@ class gtGameManager {
 		$id('btn_audio').addEventListener('click', () => this.toggleAudio());
 	}
 	audioMuted = false;
+	audioQueue = new gtAudioQueue();
 	toggleAudio() {
 		this.audioMuted = !this.audioMuted;
+		this.audioQueue.muted = this.audioMuted;
 		const btn = $id('btn_audio');
 		if (this.audioMuted) {
 			btn.innerHTML = '<i class="fa fa-volume-off"></i> Muted';
@@ -1006,6 +1123,7 @@ class gtGameManager {
 	}
 	initPlay() {
 		//init before game can play, i.e. data access and such
+		this.audioQueue.clear();
 		this.updatePlayBtns();
 		this.universal.onInitPlay();
 		this.gametypeSpecific.onInitPlay();
@@ -1040,6 +1158,7 @@ class gtGameManager {
 	reset() {
 		// Reset to pre-game state (as if coming fresh from config)
 		console.log('🔄 Resetting game to pre-game state');
+		this.audioQueue.clear();
 		this.gameEnded = false;
 		// Call onReset on game modes (for 3T to shuffle new roles)
 		if (typeof this.gametypeSpecific.onReset === 'function') {
@@ -1049,6 +1168,7 @@ class gtGameManager {
 		this.initPlay();
 	}
 	backFromGame() {
+		this.audioQueue.clear();
 		this.gameEnded = false; // Reset when going back to config
 		this.stop();
 		this.universal.remove();
@@ -1370,6 +1490,7 @@ class gmUniversal extends gtModule {
 				comp.updateValue(formatted);
 				self.gameUI.status.setValue('Starting in...');
 				self.onCountdownTick(remaining);
+				self.owner.audioQueue.fire(AudioHook.COUNTDOWN_TICK);
 			},
 			() => {   // onEnd - countdown finished, start game
 				self.onCountdownEnd();
@@ -1407,6 +1528,7 @@ class gmUniversal extends gtModule {
 		this.isCountingDown = false;
 		this.gameStarted = true;
 		this.gameUI.status.setValue('Game On!');
+		this.owner.audioQueue.fire(AudioHook.GAME_START);
 		// Hide countdown, show game timer
 		if (this.components.countdownTimer.uiBinding.containerElem) {
 			this.components.countdownTimer.uiBinding.containerElem.hide();
@@ -1717,6 +1839,7 @@ class gmTDM extends gtModule {
 
 		// Show notifications (one per line using <br> for HTML)
 		if (notifications.length > 0) {
+			this.owner.audioQueue.fire(AudioHook.RESPAWN_WAVE);
 			const notificationElem = this.gameUI.respawnNotification.thisElem;
 			if (notificationElem) {
 				notificationElem.innerHTML = notifications.join('<br>');
@@ -1792,9 +1915,12 @@ class gmTDM extends gtModule {
 		let winnerText;
 		if (winners.length === 1) {
 			winnerText = winners[0] + ' Wins!';
+			this.owner.audioQueue.fire(AudioHook.TEAM_WIN, winners[0]);
 		} else {
 			winnerText = 'Tie: ' + winners.join(' & ');
+			this.owner.audioQueue.fire(AudioHook.DRAW);
 		}
+		this.owner.audioQueue.fire(AudioHook.GAME_OVER);
 
 		this.gameUI.winnerDisplay = new gtUIBinding(
 			this,
@@ -1967,6 +2093,8 @@ class gmKOTH extends gtModule {
 		this.gameEnded = false;
 		this.tickInterval = null;
 		this.progressIncrement = 0;      // Calculated from timeToCap
+		this.nearScoreLimitFired = {};   // Per-team flag for NEAR_SCORE_LIMIT audio
+		this.contestedFired = false;     // Fire HILL_CONTESTED once per neutralization
 	}
 	configUI = {
 		startingTeam: new gtUIBinding(
@@ -2098,6 +2226,12 @@ class gmKOTH extends gtModule {
 					const pointsPerSec = parseInt(self.configUI.pointsOnOwnershipPerSecond.getValue()) || 1;
 					self.teamScores[self.owningTeam] += pointsPerSec;
 					self.updateScoreDisplays();
+					// Near score limit check
+					const scoreLimit = self.owner.universal.configUI.scoreLimit.getValue();
+					if (scoreLimit > 0 && !self.nearScoreLimitFired[self.owningTeam] && scoreLimit - self.teamScores[self.owningTeam] <= 30) {
+						self.nearScoreLimitFired[self.owningTeam] = true;
+						self.owner.audioQueue.fire(AudioHook.NEAR_SCORE_LIMIT, self.owningTeam);
+					}
 					self.checkWinCondition();
 				}
 			},
@@ -2178,12 +2312,18 @@ class gmKOTH extends gtModule {
 			// Someone is holding a button
 			if (this.owningTeam && this.owningTeam !== this.activeCapturingTeam) {
 				// Neutralizing an owned point
+				if (!this.contestedFired) {
+					this.contestedFired = true;
+					this.owner.audioQueue.fire(AudioHook.HILL_CONTESTED);
+				}
 				this.isNeutralizing = true;
 				this.progress -= this.progressIncrement;
 				if (this.progress <= 0) {
 					this.progress = 0;
 					this.owningTeam = null;
 					this.isNeutralizing = false;
+					this.contestedFired = false;
+					this.owner.audioQueue.fire(AudioHook.HILL_NEUTRALIZED);
 					this.updateButtonStates();  // Re-enable previous owner's button
 					// Point is now neutral, continue holding to capture
 				}
@@ -2238,6 +2378,8 @@ class gmKOTH extends gtModule {
 		this.capturingTeam = null;
 		this.teamsCaptured[team] = true;
 		this.isNeutralizing = false;
+		this.contestedFired = false;
+		this.owner.audioQueue.fire(AudioHook.HILL_CAPTURED, team);
 
 		// Award capture points
 		const pointsForCap = parseInt(this.configUI.pointsForCap.getValue()) || 5;
@@ -2398,9 +2540,12 @@ class gmKOTH extends gtModule {
 		let winnerText;
 		if (winners.length === 1) {
 			winnerText = winners[0] + ' Wins!';
+			this.owner.audioQueue.fire(AudioHook.TEAM_WIN, winners[0]);
 		} else {
 			winnerText = 'Tie: ' + winners.join(' & ');
+			this.owner.audioQueue.fire(AudioHook.DRAW);
 		}
+		this.owner.audioQueue.fire(AudioHook.GAME_OVER);
 
 		this.gameUI.winnerDisplay = new gtUIBinding(
 			this,
@@ -2498,6 +2643,8 @@ class gmKOTH extends gtModule {
 		this.capturingTeam = null;
 		this.activeCapturingTeam = null;
 		this.isNeutralizing = false;
+		this.nearScoreLimitFired = {};
+		this.contestedFired = false;
 
 		// Set starting team if specified
 		if (startingTeam !== 'None' && usableTeams.includes(startingTeam)) {
@@ -2937,6 +3084,7 @@ class gmDisarm extends gtModule {
 		this.stopArm();
 		this.deviceState = 'ARMED';
 		this.armProgress = 100;
+		this.owner.audioQueue.fire(AudioHook.BOMB_ARMED);
 
 		// Award arming points
 		const pointsForArming = parseInt(this.configUI.pointsForArming.getValue()) || 25;
@@ -2990,6 +3138,7 @@ class gmDisarm extends gtModule {
 	completeDisarm() {
 		this.stopDisarm();
 		this.deviceState = 'DISARMED';
+		this.owner.audioQueue.fire(AudioHook.BOMB_DISARMED);
 
 		// Stop detonation timer and tick sound
 		this.components.detonationTimer.stop();
@@ -3009,6 +3158,7 @@ class gmDisarm extends gtModule {
 
 	detonate() {
 		this.deviceState = 'DETONATED';
+		this.owner.audioQueue.fire(AudioHook.BOMB_DETONATED);
 
 		// Stop tick sound
 		this.stopTickSound();
@@ -3350,15 +3500,21 @@ class gmDisarm extends gtModule {
 		let winnerText;
 		if (this.deviceState === 'DETONATED') {
 			winnerText = 'Attackers Win! (Detonation)';
+			this.owner.audioQueue.fire(AudioHook.ATTACKERS_WIN);
 		} else if (this.deviceState === 'DISARMED') {
 			winnerText = 'Defenders Win! (Disarmed)';
+			this.owner.audioQueue.fire(AudioHook.DEFENDERS_WIN);
 		} else if (this.attackerScore > this.defenderScore) {
 			winnerText = 'Attackers Win!';
+			this.owner.audioQueue.fire(AudioHook.ATTACKERS_WIN);
 		} else if (this.defenderScore > this.attackerScore) {
 			winnerText = 'Defenders Win!';
+			this.owner.audioQueue.fire(AudioHook.DEFENDERS_WIN);
 		} else {
 			winnerText = 'Draw!';
+			this.owner.audioQueue.fire(AudioHook.DRAW);
 		}
+		this.owner.audioQueue.fire(AudioHook.GAME_OVER);
 
 		// Clear game UI elements
 		for (const key in this.gameUI) {
@@ -3847,14 +4003,18 @@ class gm3T extends gtModule {
 		if (remainingTraitors === 0) {
 			winnerText = 'Innocents Win!';
 			winReason = 'All traitors eliminated';
+			this.owner.audioQueue.fire(AudioHook.INNOCENTS_WIN);
 		} else if (remainingNonTraitors === 0) {
 			winnerText = 'Traitors Win!';
 			winReason = 'All innocents eliminated';
+			this.owner.audioQueue.fire(AudioHook.TRAITORS_WIN);
 		} else {
 			// Both sides have survivors - traitors win by time
 			winnerText = 'Traitors Win!';
 			winReason = 'Survived until time ran out';
+			this.owner.audioQueue.fire(AudioHook.TRAITORS_WIN);
 		}
+		this.owner.audioQueue.fire(AudioHook.GAME_OVER);
 
 		// Clear existing UI
 		for (const key in this.gameUI) {

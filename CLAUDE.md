@@ -9,6 +9,7 @@
 ```
 GameTime3/
 ├── index.html              # Main HTML entry point
+├── audio/                  # User-provided announcer audio clips
 ├── js/
 │   └── gt.js               # Main application (~4000 lines)
 ├── css/
@@ -39,6 +40,7 @@ GameTime3/
 ### Class Hierarchy
 
 ```
+gtAudioQueue      - Sequential audio clip queue for announcer hooks
 gtTimer           - Countdown/up timer management
 gtUIBinding       - UI abstraction layer with DOM binding
 gtComponent       - Timer + UI integration
@@ -527,6 +529,105 @@ For objectives where multiple teams can interact (KOTH capture, Disarm arm/disar
 - Game title displays as "{{Preset Name}} - {{Game Mode}}"
 - Button icons have consistent spacing using margin
 - Load screen action buttons automatically stack vertically on narrow screens
+
+---
+
+## Audio Hook System
+
+GameTime3 supports announcer-style audio cues at key game events. Users configure audio clips by editing `AudioHookConfig` in [gt.js](js/gt.js) and placing audio files in the `audio/` folder.
+
+### Setup
+
+1. Place audio files (`.mp3`, `.wav`, `.ogg`) in the `audio/` folder
+2. Edit `AudioHookConfig` in [gt.js](js/gt.js) (~line 460) to map hook names to file paths:
+```javascript
+const AudioHookConfig = {
+    game_start: 'audio/slayer.mp3',
+    bomb_armed: 'audio/bomb_planted.mp3',
+    team_win_red: 'audio/red_team_wins.mp3',
+    game_over: 'audio/game_over.mp3',
+    // ...
+};
+```
+
+### Hook Reference
+
+| Hook Name | Game Mode | Fires When | Qualifier |
+|-----------|-----------|------------|-----------|
+| `game_start` | All | Countdown ends, game begins | - |
+| `game_over` | All | Any game end (always last in sequence) | - |
+| `countdown_tick` | All | Each countdown second | - |
+| `respawn_wave` | TDM | Rolling respawn wave fires | - |
+| `hill_captured` | KOTH | Team captures the objective | Team name |
+| `hill_neutralized` | KOTH | Objective ownership removed | - |
+| `hill_contested` | KOTH | Enemy begins neutralizing | - |
+| `near_score_limit` | KOTH | Team within 30pts of score limit | Team name |
+| `bomb_armed` | Disarm | Device fully armed | - |
+| `bomb_disarmed` | Disarm | Device fully disarmed | - |
+| `bomb_detonated` | Disarm | Device detonated | - |
+| `team_win` | TDM, KOTH | A team wins | Team name |
+| `attackers_win` | Disarm | Attackers win | - |
+| `defenders_win` | Disarm | Defenders win | - |
+| `traitors_win` | 3T | Traitors win | - |
+| `innocents_win` | 3T | Innocents win | - |
+| `draw` | TDM, KOTH, Disarm | Tie game | - |
+
+### Team Qualifiers
+
+Hooks with a "Qualifier" column support team-specific audio. The system tries the qualified key first, then falls back to the base key:
+
+```javascript
+// fire('hill_captured', 'Red') looks up:
+//   1. AudioHookConfig['hill_captured_red']   ← team-specific (if set)
+//   2. AudioHookConfig['hill_captured']        ← generic fallback
+```
+
+Add team-qualified entries to `AudioHookConfig`:
+```javascript
+hill_captured: 'audio/flag_captured.mp3',       // fallback for any team
+hill_captured_red: 'audio/red_flag_captured.mp3', // specific to Red
+team_win: 'audio/victory.mp3',                   // fallback
+team_win_blue: 'audio/blue_team_wins.mp3',       // specific to Blue
+```
+
+### Playback Queue
+
+Multiple hooks fired at the same moment play **sequentially** (not overlapping). End-of-game sequences always follow this order:
+
+1. **Specific event** (e.g., `bomb_detonated`)
+2. **Winner announcement** (e.g., `attackers_win`, `team_win`)
+3. **Game over** (`game_over`)
+
+Example: A detonation plays `bomb_detonated.mp3` → `attackers_win.mp3` → `game_over.mp3` in sequence.
+
+The queue is cleared automatically on game reset, re-initialization, or navigating back to config.
+
+### Mute
+
+The Sound button in the game controls mutes both the tick sound system and all audio hooks.
+
+### Example: Halo-Style Announcer Pack
+
+```javascript
+const AudioHookConfig = {
+    game_start: 'audio/halo/slayer.mp3',
+    game_over: 'audio/halo/game_over.mp3',
+    respawn_wave: 'audio/halo/respawn.mp3',
+    hill_captured: 'audio/halo/hill_captured.mp3',
+    hill_contested: 'audio/halo/hill_contested.mp3',
+    bomb_armed: 'audio/halo/bomb_armed.mp3',
+    bomb_disarmed: 'audio/halo/bomb_disarmed.mp3',
+    bomb_detonated: 'audio/halo/bomb_detonated.mp3',
+    team_win_red: 'audio/halo/red_team_wins.mp3',
+    team_win_blue: 'audio/halo/blue_team_wins.mp3',
+    attackers_win: 'audio/halo/attackers_win.mp3',
+    defenders_win: 'audio/halo/defenders_win.mp3',
+    draw: 'audio/halo/draw.mp3',
+    // Leave empty for hooks you don't want audio on
+    countdown_tick: '',
+    hill_neutralized: '',
+};
+```
 
 ---
 

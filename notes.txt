@@ -30,31 +30,18 @@ expose audio params to add and preload custom mp3 files
 
 
 
-on the initial screen, let the three main buttons (create new preset, paste preset, and delete all) fill the entire row in one line if the screen is wide enough. if the screen is not wide enough, ensure all of them display at identical width, vertically stacked. try to let CSS do this automatically as emergent behavior, avoid using media queries at specific widths. flexbox or grid should be able to handle this. when stacked vertically, ensure space between buttons. do not adjust the existing buttons' sizes.
 
+add hooks for audio on the following events, as well as any other events I forgot to list
+- game start after countdown, game over.
+- rolling respawn in TDM.
+- hill/outpost capture, neutralize, 30 seconds to win.
+- (disarm) objective armed, disarmed, detonated.
+- separate hooks based on which team/faction won.
 
+audio hooks should queue and play sequentially if happening at the same time, i.e. an objective detonation could trigger a "objective detonated" audio clip, followed by "attackers win!", then "game over!"
 
-evaluate the following UI proposal:
-
-rearrange the game screen to flow a bit more nicely. have the current countdown/game timer placed at the very top, with an FA clock icon to its left.
-next, merge everything into a single, grand status bar. the bar should basically replace the ticking percentage display, and fill from the middle out to both ends symmetrically. do NOT alter any underrlying logic driving the actual percentage, just use it to drive the progress bar filling.
-the progress bar's color should match the color of the team performing the action, watch out for font contrast issues.
-
-any team-specific action button (such as Hold to Arm, or Hold to Capture) should use the team specific color. again, watch out for text contrast.
-
-
-
-
+document and make these hooks clear, so users can slot in famous game announcer audio clips from halo or counterstrike.
 
 
 
 
-
-
-
-
-
-
-move the team action buttons into a single row for every game type. ensure consistent formatting (get rid of the (red) and (blue) indicators). instead of greying out action buttons, make them disappear. score should appear between game clock and progress bar, not next to action buttons. see if you can make the game clock a bit more prominent and readable, styled a bit like a sports stadium scoreboard but maintaining consistent style match to the rest of the layout. show off those team colors that have already been defined!
-
-check inputs and ensure color consistency. when checking a team checkbox, the background color changes and shouldn't. it should only add the white square (which it already does) but not change that color. see if you can style the up and down arrows for the number fields as well.
