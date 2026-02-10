@@ -9,7 +9,10 @@
 ```
 GameTime3/
 ├── index.html              # Main HTML entry point
+├── manifest.json           # PWA manifest
+├── service-worker.js       # Service worker for offline support
 ├── audio/                  # User-provided announcer audio clips
+├── icons/                  # PWA app icons (72x72 to 512x512)
 ├── js/
 │   └── gt.js               # Main application (~4000 lines)
 ├── css/
@@ -32,6 +35,7 @@ GameTime3/
 - **Frontend:** Vanilla JavaScript (ES2022)
 - **UI:** Webbits CSS framework, Font Awesome 6.7.2
 - **Storage:** localStorage API
+- **PWA:** Service Worker with offline caching, installable as standalone app
 - **Utilities:** lz-string (compression), numeral.js (formatting)
 - **Tooling:** ESLint
 
@@ -628,6 +632,79 @@ const AudioHookConfig = {
     hill_neutralized: '',
 };
 ```
+
+---
+
+## Progressive Web App (PWA)
+
+GameTime3 is a fully functional PWA with offline support, making it ideal for use on physical devices in remote locations.
+
+### Features
+
+- **Offline Support:** All static assets (HTML, CSS, JS, fonts, icons) are cached for offline use
+- **Installable:** Can be installed as a standalone app on mobile, tablet, and desktop devices
+- **Audio Caching:** Audio files are cached on first play for offline availability
+- **Auto-Updates:** Service worker checks for updates every minute
+- **Standalone Mode:** Runs in fullscreen without browser UI when installed
+
+### Installation
+
+#### Desktop (Chrome/Edge)
+1. Open the app in Chrome or Edge
+2. Click the install icon (⊕) in the address bar, or
+3. Menu → Install GameTime3
+
+#### Mobile (Android/iOS)
+1. Open in Safari (iOS) or Chrome (Android)
+2. **iOS:** Share → Add to Home Screen
+3. **Android:** Menu → Add to Home Screen or install prompt
+
+### Service Worker Cache Strategy
+
+- **Static assets:** Cache-first (instant load, updates on service worker version change)
+- **Audio files:** Network-first with cache fallback (always fresh when online, cached for offline)
+
+### Updating the App
+
+When code changes are made:
+1. Increment `CACHE_VERSION` in [service-worker.js](service-worker.js) (e.g., `'v1'` → `'v2'`)
+2. Deploy updated files
+3. Service worker automatically clears old cache and installs new version
+4. Users see update on next page refresh
+
+### Required Icons
+
+Generate PWA icons (72x72 to 512x512) and place in the [icons/](icons/) folder. See [icons/README.md](icons/README.md) for detailed requirements and generation instructions.
+
+**Minimum required:** 192x192 and 512x512 icons.
+
+### Testing PWA
+
+1. **DevTools:** Chrome DevTools → Application tab
+   - Manifest: Verify icons and metadata load
+   - Service Workers: Check registration status
+   - Cache Storage: Inspect cached assets
+2. **Lighthouse:** Run PWA audit (Score > 90)
+3. **Offline Test:** DevTools → Network → Offline, reload app
+4. **Install Test:** Install on mobile device, verify home screen icon and standalone mode
+
+### Troubleshooting
+
+**Service worker not registering:**
+- Check browser console for errors
+- Ensure HTTPS (or localhost for development)
+- Verify [service-worker.js](service-worker.js) is in root directory
+
+**Icons not showing:**
+- Verify icon files exist in [icons/](icons/) folder
+- Check [manifest.json](manifest.json) paths match actual files
+- Clear browser cache and reload
+
+**Updates not applying:**
+- Hard refresh (Ctrl+Shift+R)
+- Unregister service worker in DevTools → Application → Service Workers
+- Clear cache storage
+- Reload app
 
 ---
 

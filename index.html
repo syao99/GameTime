@@ -12,6 +12,15 @@
 	<meta http-equiv="pragma" content="no-cache" />
 	<meta name="robots" content="noindex, nofollow" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0" />
+
+	<!-- PWA Manifest -->
+	<link rel="manifest" href="manifest.json" />
+	<meta name="theme-color" content="#1a1f2e" />
+	<meta name="apple-mobile-web-app-capable" content="yes" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+	<meta name="apple-mobile-web-app-title" content="GameTime3" />
+	<link rel="apple-touch-icon" href="icons/icon-192x192.png" />
+
 	<link rel="icon" href="favicon.png" />
 	<link rel="stylesheet" type="text/css" href="css/reset.css" />
 	<link rel="stylesheet" type="text/css" href="lib/webbits.css" />
@@ -68,6 +77,26 @@
 	<section id="game_ui">
 	</section>
 </main>
+
+<!-- Service Worker Registration -->
+<script>
+if ('serviceWorker' in navigator) {
+	window.addEventListener('load', () => {
+		navigator.serviceWorker.register('/service-worker.js')
+			.then((registration) => {
+				console.log('Service Worker registered successfully:', registration.scope);
+
+				// Check for updates periodically
+				setInterval(() => {
+					registration.update();
+				}, 60000); // Check every minute
+			})
+			.catch((error) => {
+				console.error('Service Worker registration failed:', error);
+			});
+	});
+}
+</script>
 
 </body>
 </html>

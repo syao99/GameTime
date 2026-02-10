@@ -1,3 +1,6 @@
 /node_modules/*
 /_gsdata_/*
 /lib/*
+/audio/*
+# Optionally ignore icons if user-generated
+# /icons/*
